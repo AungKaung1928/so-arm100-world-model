@@ -1,0 +1,4 @@
+so-arm100-sim @ git+https://github.com/AungKaung1928/so-arm100-sim@87d64136002fc0cc55f9e589baa802308313f049
+torch>=2.2
+numpy>=1.26
+pytest>=8
