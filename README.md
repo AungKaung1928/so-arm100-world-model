@@ -34,6 +34,37 @@ Five MLPs, same split as slice 1, different init seeds. Disagreement = norm of t
 
 Limit: disagreement is about 0.3-0.6x the actual error, so it ranks errors but does not size them. One data split, nominal physics.
 
+## Slice 3: plan with the learned model (CEM-MPC)
+
+Goal: the scripted expert's first waypoint (pregrasp over the red cube) as a joint target, 40 control steps, success = end effector within 2 cm. CEM over 8 steps (64 samples, 8 elites, 3 iterations) on the slice-2 ensemble mean or on the linear model, replanned every step. 20 test episodes (env seeds 2000-2019), 3 planner seeds. Numbers in `runs/slice3_mpc.json` (`python scripts/slice3.py`, 111 s, 4 threads).
+
+| controller | success | median end-effector error | worst | planning time |
+|---|---|---|---|---|
+| scripted joint slew (expert's own move) | 20/20 | 1.9 mm | 3.4 mm | - |
+| CEM-MPC, 5-MLP ensemble | 59/60 | 3.8 mm | 26.5 mm | 20.7 ms/step |
+| CEM-MPC, linear model | 57/60 | 3.4 mm | 21.5 mm | 0.8 ms/step |
+
+- The planner works on both models, but the learned ensemble gives no clear gain over the linear model here (59/60 vs 57/60, n = 60 each), at 26x the planning time.
+- The scripted slew is better than both. This goal is a free-space reach without contact, where the dynamics are close to linear.
+
+Limit: one goal type, no contact, no cube in the state. Timing on a laptop CPU, 4 torch threads, no other job running.
+
+## Slice 4: wrong physics (joint friction x0.5, x2)
+
+Models trained on nominal physics (as above), tested on 10 episodes (env seed 1) and closed loop (slice-3 setup) with the arm's joint friction (`dof_frictionloss`) scaled. Numbers in `runs/slice4_friction.json` (`python scripts/slice4.py`, 300 s, 4 threads).
+
+| friction | 1-step RMSE ensemble / linear (mrad) | median 1-step error (mrad) | median disagreement (mrad) | success slew / ens-MPC / lin-MPC |
+|---|---|---|---|---|
+| x0.5 | 1.80 / 3.11 | 1.87 | 1.11 | 20/20 / 58/60 / 57/60 |
+| x1 | 1.66 / 2.85 | 1.82 | 1.06 | 20/20 / 58/60 / 57/60 |
+| x2 | 1.81 / 2.80 | 2.73 | 1.03 | 20/20 / 58/60 / 58/60 |
+
+- Double friction raises the median 1-step error by 50 % (1.82 to 2.73 mrad), but the ensemble disagreement does not rise (1.06 to 1.03). The ensemble does not flag this physics shift, unlike the unseen tasks in slice 2 (2.60-2.97). All five members learned the same nominal friction, so they are wrong in the same way.
+- Closed loop is unchanged at all three settings: MPC replans from the measured state every step, and the reach goal tolerates the extra error.
+- The x1 row repeats slice 3's settings: 58/60 here vs 59/60 there for the ensemble MPC. The one-episode difference was not traced.
+
+Limit: one physics parameter, one goal, simulated arm. Next step for the uncertainty question: members trained on randomised friction, or a disagreement signal from the residual between predicted and measured state.
+
 ## Run
 
 Python 3.10+, CPU only.
@@ -46,15 +77,17 @@ pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requiremen
 python scripts/slice1.py        # about 1 min, writes runs/slice1.json
 python scripts/slice2.py        # about 1.5 min, writes runs/slice2_ensemble.json
 python scripts/plot_slice2.py   # writes docs/slice2_disagreement.png
-python -m pytest -q tests       # 9 passed
+python scripts/slice3.py        # about 2 min, writes runs/slice3_mpc.json
+python scripts/slice4.py        # about 5 min, writes runs/slice4_friction.json
+python -m pytest -q tests       # 11 passed
 ```
 
 ## Next slices
 
 1. ~~dynamics MLP vs linear, 1-step and 10-step error~~
 2. ~~ensemble of 5, disagreement as uncertainty~~
-3. CEM-MPC on the learned model vs the scripted expert
-4. held-out physics (friction, kp), so error under a wrong model can be measured
+3. ~~CEM-MPC on the learned model vs the scripted expert~~
+4. ~~held-out physics (joint friction), error and disagreement under a wrong model~~
 5. 1-step joint error on public real SO-100 LeRobot episodes
 6. ONNX export and a C++ inference check
 

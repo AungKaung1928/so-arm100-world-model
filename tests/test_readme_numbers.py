@@ -1,4 +1,4 @@
-"""README numbers (slice 1 table, slice 2 section) must match runs/*.json."""
+"""README numbers (slice 1-4 sections) must match runs/*.json."""
 import json, pathlib
 import numpy as np
 
@@ -41,3 +41,38 @@ def test_readme_slice1_matches_json():
         assert row in readme, row
     gain = lambda k: 100 * (1 - np.mean(r["mlp"][k]) / np.mean(r["linear"][k]))
     assert f"by {gain('one_step'):.0f} % at one step and {gain('k10'):.0f} % over a 10-step" in readme
+
+
+def _ee(rows_per_seed):
+    return np.array([[r["ee_err_m"] for r in run] for run in rows_per_seed]) * 1e3
+
+
+def test_readme_slice3_matches_json():
+    d = json.loads((ROOT / "runs/slice3_mpc.json").read_text())
+    readme = (ROOT / "README.md").read_text()
+    names = {"slew": "scripted joint slew (expert's own move)", "mpc_ens": "CEM-MPC, 5-MLP ensemble",
+             "mpc_linear": "CEM-MPC, linear model"}
+    for key, name in names.items():
+        runs = d["results"][key]
+        ee = _ee(runs)
+        ms = np.mean([r["ms_per_step"] for run in runs for r in run])
+        t = "-" if key == "slew" else f"{ms:.1f} ms/step"
+        row = (f"| {name} | {int((ee < 20).sum())}/{ee.size} | {np.median(ee):.1f} mm "
+               f"| {ee.max():.1f} mm | {t} |")
+        assert row in readme, row
+    assert f"`python scripts/slice3.py`, {d['wall_s']:.0f} s, 4 threads" in readme
+
+
+def test_readme_slice4_matches_json():
+    d = json.loads((ROOT / "runs/slice4_friction.json").read_text())
+    readme = (ROOT / "README.md").read_text()
+    m = lambda v: f"{1e3 * v:.2f}"
+    for f, r in d["results"].items():
+        ok = [f"{int((_ee(r[c]) < 20).sum())}/{_ee(r[c]).size}" for c in ("slew", "mpc_ens", "mpc_linear")]
+        row = (f"| {f} | {m(r['one_step_ens'])} / {m(r['one_step_linear'])} | {m(r['err_median'])} "
+               f"| {m(r['dis_median'])} | {' / '.join(ok)} |")
+        assert row in readme, row
+    # the stated finding: error rises under x2 friction, disagreement does not
+    x1, x2 = d["results"]["x1"], d["results"]["x2"]
+    assert x2["err_median"] > 1.4 * x1["err_median"] and x2["dis_median"] <= x1["dis_median"]
+    assert f"`python scripts/slice4.py`, {d['wall_s']:.0f} s, 4 threads" in readme
