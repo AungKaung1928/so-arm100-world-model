@@ -39,12 +39,14 @@ Limit: disagreement is about 0.3-0.6x the actual error, so it ranks errors but d
 Python 3.10+, CPU only.
 
 ```bash
-git clone <this repo URL>
+git clone https://github.com/AungKaung1928/so-arm100-world-model
 cd so-arm100-world-model
 python3 -m venv .venv && . .venv/bin/activate                                       # first time only
 pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt   # first time only
 python scripts/slice1.py        # about 1 min, writes runs/slice1.json
-python -m pytest -q tests
+python scripts/slice2.py        # about 1.5 min, writes runs/slice2_ensemble.json
+python scripts/plot_slice2.py   # writes docs/slice2_disagreement.png
+python -m pytest -q tests       # 8 passed
 ```
 
 ## Next slices
