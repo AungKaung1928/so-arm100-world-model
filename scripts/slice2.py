@@ -9,7 +9,6 @@ import argparse, json, os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import numpy as np
 import torch
-from scipy.stats import spearmanr
 from so_arm100_wm.data import collect
 from so_arm100_wm.models import MLPModel
 from so_arm100_wm.metrics import one_step_rmse, k_step_rmse
@@ -52,7 +51,8 @@ def main():
               f"k{a.k}": [k_step_rmse(m, te, a.k) for m in members]}
     mean = {"one_step": one_step_rmse(ens, te), f"k{a.k}": k_step_rmse(ens, te, a.k)}
     err, dis = ens.per_row(te)
-    rho = float(spearmanr(dis, err).statistic)
+    rank = lambda v: np.argsort(np.argsort(v))   # continuous values: no ties
+    rho = float(np.corrcoef(rank(dis), rank(err))[0, 1])
     edges = np.quantile(dis, np.linspace(0, 1, 11))
     b = np.clip(np.searchsorted(edges, dis, side="right") - 1, 0, 9)
     deciles = [{"dis_mean": float(dis[b == i].mean()), "err_mean": float(err[b == i].mean()),
