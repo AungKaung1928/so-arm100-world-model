@@ -1,4 +1,4 @@
-"""README slice-2 numbers must match runs/slice2_ensemble.json."""
+"""README numbers (slice 1 table, slice 2 section) must match runs/*.json."""
 import json, pathlib
 import numpy as np
 
@@ -26,3 +26,18 @@ def test_readme_slice2_matches_json():
     # the stated limit: disagreement is smaller than the error it ranks
     for r in d["deciles"]:
         assert 0.3 <= r["dis_mean"] / r["err_mean"] <= 0.6
+
+
+def test_readme_slice1_matches_json():
+    d = json.loads((ROOT / "runs/slice1.json").read_text())
+    readme = (ROOT / "README.md").read_text()
+    r, m = d["results"], lambda v: f"{1e3 * np.mean(v):.2f}"
+    s = lambda v: f"{1e3 * np.std(v):.2f}"
+    for row in [f"| zero (s' = s) | {m(r['zero']['one_step'])} | {m(r['zero']['k10'])} |",
+                f"| linear least squares | {m(r['linear']['one_step'])} | {m(r['linear']['k10'])} |",
+                f"| {m(r['mlp']['one_step'])} ± {s(r['mlp']['one_step'])} | "
+                f"{m(r['mlp']['k10'])} ± {s(r['mlp']['k10'])} |",
+                f"{d['train_rows']:,} / {d['test_rows']:,} transitions"]:
+        assert row in readme, row
+    gain = lambda k: 100 * (1 - np.mean(r["mlp"][k]) / np.mean(r["linear"][k]))
+    assert f"by {gain('one_step'):.0f} % at one step and {gain('k10'):.0f} % over a 10-step" in readme
