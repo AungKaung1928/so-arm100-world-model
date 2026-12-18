@@ -46,7 +46,7 @@ pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requiremen
 python scripts/slice1.py        # about 1 min, writes runs/slice1.json
 python scripts/slice2.py        # about 1.5 min, writes runs/slice2_ensemble.json
 python scripts/plot_slice2.py   # writes docs/slice2_disagreement.png
-python -m pytest -q tests       # 8 passed
+python -m pytest -q tests       # 9 passed
 ```
 
 ## Next slices
