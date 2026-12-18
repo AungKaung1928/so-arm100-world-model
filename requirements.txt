@@ -2,3 +2,4 @@ so-arm100-sim @ git+https://github.com/AungKaung1928/so-arm100-sim@87d64136002fc
 torch>=2.2
 numpy>=1.26
 pytest>=8
+matplotlib>=3.8

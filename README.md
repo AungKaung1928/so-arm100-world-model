@@ -30,6 +30,8 @@ Five MLPs, same split as slice 1, different init seeds. Disagreement = norm of t
 - Disagreement tracks error: Spearman rho 0.610 over 2,500 test transitions. Lowest disagreement decile: mean error 1.44 mrad; highest: 6.31 mrad.
 - Unseen tasks raise it: median disagreement 1.06 mrad in distribution, 2.97 on `push:red`, 2.60 on `reach:red`; 77 % and 59 % of their transitions sit above the in-distribution 90th percentile.
 
+![Error vs ensemble disagreement by decile, and disagreement on unseen tasks](docs/slice2_disagreement.png)
+
 Limit: disagreement is about 0.3-0.6x the actual error, so it ranks errors but does not size them. One data split, nominal physics.
 
 ## Run
