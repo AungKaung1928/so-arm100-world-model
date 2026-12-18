@@ -42,9 +42,9 @@ def cem(models, s, q_goal, rng, H, pop, elites, iters, lam):
     return mu[0]
 
 
-def episode(ctrl, models, env_seed, a, rng):
+def episode(ctrl, models, env_seed, a, rng, physics=None):
     env = ArmEnv(a.task, obs_mode="proprio", action_mode="delta", seed=env_seed,
-                 terminate_on_success=False)
+                 physics=physics, terminate_on_success=False)
     env.reset(seed=env_seed)
     pos, q_goal = goal(env)
     ms = []
