@@ -1,0 +1,25 @@
+{
+ "runs": [
+  {
+   "rows": 1000,
+   "max_abs_deg": 7.63e-06,
+   "p50_us": 8.0,
+   "p99_us": 24.8
+  },
+  {
+   "rows": 1000,
+   "max_abs_deg": 7.63e-06,
+   "p50_us": 8.0,
+   "p99_us": 97.9
+  },
+  {
+   "rows": 1000,
+   "max_abs_deg": 7.63e-06,
+   "p50_us": 8.2,
+   "p99_us": 39.6
+  }
+ ],
+ "cpu": "Intel(R) Core(TM) Ultra 5 225H",
+ "threads": 1,
+ "ort": "1.30.0"
+}

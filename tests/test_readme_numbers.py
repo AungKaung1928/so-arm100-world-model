@@ -155,3 +155,17 @@ def test_readme_slice5_pickplace_matches_json():
     assert t["offset_deg"] == [-17.622, -39.892, 36.525, -54.88, -89.912]
     lin, mlp = np.mean(R["linear"]["one_step"]), np.mean(R["mlp"]["one_step"])
     assert lin < mlp and f"slightly better than the MLP here ({lin:.3f} vs {mlp:.3f} deg)" in readme
+
+
+def test_readme_slice6_matches_json():
+    e = json.loads((ROOT / "runs/slice6_export.json").read_text())
+    c = json.loads((ROOT / "runs/slice6_cpp.json").read_text())
+    readme = (ROOT / "README.md").read_text()
+    R = c["runs"]
+    p50, p99 = [r["p50_us"] for r in R], [r["p99_us"] for r in R]
+    assert all(r["max_abs_deg"] < 1e-3 for r in R)
+    for w in [f"{e['params']:,} parameters, {round(e['onnx_bytes'] / 1000)} kB",
+              f"| {max(r['max_abs_deg'] for r in R):.3g} deg |",
+              f"| {min(p50):.1f}-{max(p50):.1f} µs |", f"| {min(p99):.1f}-{max(p99):.1f} µs |",
+              f"p99 moved {round(max(p99) / min(p99))}x between runs"]:
+        assert w in readme, w

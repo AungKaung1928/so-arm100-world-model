@@ -1,0 +1,11 @@
+{
+ "args": {
+  "parquet": "svla_so100_stacking.parquet",
+  "epochs": 30,
+  "rows": 1000
+ },
+ "ref_rows": 1000,
+ "params": 70662,
+ "onnx_bytes": 284498,
+ "torch_f32_vs_f64_max_abs_deg": 7.501465532300244e-06
+}

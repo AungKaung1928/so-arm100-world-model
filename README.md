@@ -124,6 +124,20 @@ Same scripts on `lerobot/svla_so100_pickplace` (19,581 transitions, 50 episodes)
 - Same pattern: the twin-trained MLP is 12 % above the real-trained one at 10 steps. At 1 step the real-trained linear model is slightly better than the MLP here (0.166 vs 0.173 deg); the MLP gain shows only over 10 steps.
 - Twin and real states differ by 0.49 deg RMSE, lower than on stacking, but the servo parameters were fitted on 10 of these episodes, so this number is partly in-sample.
 
+## Slice 6: the real-data model in C++ (ONNX Runtime)
+
+`scripts/slice6_export.py` retrains the slice-5 MLP (stacking, split seed 0) and exports it to `runs/wm_real_mlp.onnx` with normalisation and the residual folded in, float32: inputs s, a (SO-100 degrees), output s'. 70,662 parameters, 284 kB. `cpp/wm_infer.cpp` loads it with the ONNX Runtime 1.30.0 C++ API, runs 1,000 real test rows one per call on one pinned core, and exits 1 if any output differs from the PyTorch float64 prediction by 1e-3 deg or more (a corrupted reference row exits 1). Numbers in `runs/slice6_cpp.json` (`ORT_DIR=... scripts/slice6_cpp.sh`, 3 runs).
+
+| check | result |
+|---|---|
+| max abs difference C++ float32 vs PyTorch float64 | 7.63e-06 deg |
+| latency per call, p50 (3 runs) | 8.0-8.2 µs |
+| latency per call, p99 (3 runs) | 24.8-97.9 µs |
+
+- p99 moved 4x between runs: measured on a laptop (Intel(R) Core(TM) Ultra 5 225H) on battery with other jobs running. Only the p50 is stable.
+- A model this small costs microseconds, so a 30 Hz control loop could roll it out many steps per tick. Not measured on a Jetson.
+- Build note: the prebuilt ORT release here needs a newer libstdc++ than the system has; `cpp/CMakeLists.txt` takes `ORT_LIB` to link the same-version library from the pip wheel instead.
+
 ## Run
 
 Python 3.10+, CPU only.
@@ -141,7 +155,9 @@ python scripts/slice4.py        # about 5 min, writes runs/slice4_friction.json
 python scripts/slice5.py --parquet svla_so100_stacking.parquet   # 15 s, needs the dataset file + pandas, pyarrow
 python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
 python scripts/slice5_twin.py --parquet svla_so100_stacking.parquet       # 19 s
-python -m pytest -q tests       # 19 passed
+python scripts/slice6_export.py --parquet svla_so100_stacking.parquet   # writes runs/wm_real_mlp.onnx
+ORT_DIR=<onnxruntime 1.30.0> scripts/slice6_cpp.sh                      # C++ check, writes runs/slice6_cpp.json
+python -m pytest -q tests       # 21 passed
 ```
 
 ## Next slices
@@ -151,7 +167,7 @@ python -m pytest -q tests       # 19 passed
 3. ~~CEM-MPC on the learned model vs the scripted expert~~
 4. ~~held-out physics (joint friction), error and disagreement under a wrong model~~
 5. ~~1-step joint error on public real SO-100 LeRobot episodes~~
-6. ONNX export and a C++ inference check
+6. ~~ONNX export and a C++ inference check~~
 
 ## License
 
