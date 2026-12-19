@@ -78,7 +78,23 @@ Data: the public LeRobot dataset `lerobot/svla_so100_stacking` (one parquet file
 - Same ranking as in sim: the MLP's 10-step error is 34 % below linear, the 1-step gain is small (10 %).
 - The units differ from slices 1-4 (degrees at 30 fps here, radians at 20 Hz in sim), so the numbers are not compared across the two.
 
-Limit: one dataset, one task, models trained on real data. The sim-trained models were not run on these joints: that needs the joint order, zero offsets and sign of the real arm mapped to the MuJoCo model first.
+### Sim-trained models on the real joints
+
+`so_arm100_wm/real.py` maps the real log into the sim model's format: degrees to radians with the zero offsets fitted in so-arm100-sim (`runs/real2sim_fit.json`, on `svla_so100_pickplace`), 30 fps resampled to 20 Hz, absolute targets turned into delta actions (2.7 % of real action entries exceed the sim's 1 rad/s limit and are clipped), gripper columns held at the sim mean. `tests/test_real_map.py` checks units, timing and that state target + action gives the next target. Same 12 real test episodes per seed as above, error on the 5 arm joints at 20 Hz. Numbers in `runs/slice5_transfer.json` (`python scripts/slice5_transfer.py --parquet <file>`, 76 s, 2 threads).
+
+| model | 1-step RMSE (deg) | 10-step RMSE (deg) |
+|---|---|---|
+| zero (s' = s) | 0.931 ± 0.005 | 6.587 ± 0.027 |
+| sim-trained linear | 0.236 ± 0.003 | 3.428 ± 0.050 |
+| sim-trained MLP | 0.566 ± 0.042 | 8.229 ± 1.528 |
+| real-trained linear | 0.096 ± 0.003 | 1.100 ± 0.010 |
+| real-trained MLP | 0.095 ± 0.002 | 0.804 ± 0.019 |
+
+- The sim-trained MLP is worse than predicting no motion at 10 steps (8.23 vs 6.59 deg), with a large spread across seeds. The best model in sim is the worst on the real arm.
+- The sim-trained linear model transfers in part: 48 % below no motion at 10 steps, still 3x the real-trained linear error.
+- Not tested yet: which mismatch causes the MLP failure (state range of the scripted sim episodes vs teleop, offsets fitted on a different dataset, finite-difference velocity, the clipped actions).
+
+Limit: one real dataset, one task; the zero offsets come from a different dataset of the same arm.
 
 ## Run
 
@@ -95,7 +111,8 @@ python scripts/plot_slice2.py   # writes docs/slice2_disagreement.png
 python scripts/slice3.py        # about 2 min, writes runs/slice3_mpc.json
 python scripts/slice4.py        # about 5 min, writes runs/slice4_friction.json
 python scripts/slice5.py --parquet svla_so100_stacking.parquet   # 15 s, needs the dataset file + pandas, pyarrow
-python -m pytest -q tests       # 12 passed
+python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
+python -m pytest -q tests       # 16 passed
 ```
 
 ## Next slices

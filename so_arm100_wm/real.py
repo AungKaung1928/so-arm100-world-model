@@ -1,0 +1,40 @@
+"""Map LeRobot SO-100 joint logs (degrees, 30 fps, absolute targets) into the sim model's
+state/action format (rad, 20 Hz, delta actions): s = [q, dq * QVEL_SCALE, target], a = dtarget / DELTA_SCALE.
+
+Arm joints 0-4 only. Joint order and sign match the MuJoCo model (sign +1 on all five);
+OFFSET_DEG is the real->sim zero offset fitted on lerobot/svla_so100_pickplace
+(so-arm100-sim runs/real2sim_fit.json, commit 8ff3a99). The gripper is not mapped: callers fill it.
+"""
+import numpy as np
+
+OFFSET_DEG = np.array([-17.622, -39.892, 36.525, -54.88, -89.912])
+REAL_FPS, SIM_HZ = 30.0, 20.0
+DELTA_SCALE = 0.05   # rad per step at a saturated delta action, arm joints (so_arm100_sim.env)
+QVEL_SCALE = 0.1     # so_arm100_wm.data
+
+
+def to_sim_rad(deg):
+    return np.deg2rad(np.asarray(deg, float)[..., :5] + OFFSET_DEG)
+
+
+def resample(x, n_out, fps_in=REAL_FPS, hz_out=SIM_HZ):
+    """Linear interpolation of rows x (frames at fps_in) onto n_out samples at hz_out."""
+    t_in = np.arange(len(x)) / fps_in
+    t_out = np.arange(n_out) / hz_out
+    return np.stack([np.interp(t_out, t_in, x[:, j]) for j in range(x.shape[1])], 1)
+
+
+def episode_to_sim(state_deg, action_deg):
+    """One real episode -> (S, A, S1, clipped) for the 5 arm joints in the sim format.
+
+    S, S1: (n, 15) [q, dq, target]; A: (n, 5). clipped = fraction of action entries outside [-1, 1]
+    before clipping (real motion faster than the sim's 1 rad/s delta limit)."""
+    n = int((len(state_deg) - 1) / REAL_FPS * SIM_HZ) + 1
+    q = resample(to_sim_rad(state_deg), n)
+    tgt = resample(to_sim_rad(action_deg), n)
+    dq = np.gradient(q, 1.0 / SIM_HZ, axis=0) * QVEL_SCALE
+    prev = np.vstack([tgt[:1], tgt[:-1]])          # state holds the target before this step's action
+    a = ((tgt - prev) / DELTA_SCALE)[:-1]          # so s[k+1].target = s[k].target + a[k] * DELTA_SCALE
+    clipped = float((np.abs(a) > 1).mean())
+    s = np.hstack([q, dq, prev])
+    return s[:-1], np.clip(a, -1, 1), s[1:], clipped

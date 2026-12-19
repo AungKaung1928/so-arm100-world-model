@@ -92,3 +92,21 @@ def test_readme_slice5_matches_json():
     assert f"1-step gain is small ({gain('one_step')} %)" in readme
     # each split holds test_eps distinct episodes
     assert all(len(set(t)) == d["args"]["test_eps"] for t in d["test_episodes"])
+
+
+def test_readme_slice5_transfer_matches_json():
+    d = json.loads((ROOT / "runs/slice5_transfer.json").read_text())
+    readme = (ROOT / "README.md").read_text()
+    r = d["results"]
+    f = lambda v: f"{np.mean(v):.3f} ± {np.std(v):.3f}"
+    for name, label in [("zero", "zero (s' = s)"), ("sim linear", "sim-trained linear"),
+                        ("sim MLP", "sim-trained MLP"), ("real linear", "real-trained linear"),
+                        ("real MLP", "real-trained MLP")]:
+        w = f"| {label} | {f(r[name]['one_step'])} | {f(r[name]['k10'])} |"
+        assert w in readme, w
+    k = lambda n: np.mean(r[n]["k10"])
+    assert k("sim MLP") > k("zero")
+    assert f"({k('sim MLP'):.2f} vs {k('zero'):.2f} deg)" in readme
+    assert f"{round(100 * (1 - k('sim linear') / k('zero')))} % below no motion" in readme
+    assert f"still {round(k('sim linear') / k('real linear'))}x the real-trained" in readme
+    assert f"{100 * d['real_action_clipped_frac']:.1f} % of real action entries" in readme
