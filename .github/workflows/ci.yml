@@ -20,3 +20,15 @@ jobs:
         run: pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
       - name: tests
         run: python -m pytest -q tests
+
+  cpp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: onnxruntime 1.30.0
+        run: |
+          curl -sSL -o ort.tgz https://github.com/microsoft/onnxruntime/releases/download/v1.30.0/onnxruntime-linux-x64-1.30.0.tgz
+          tar xzf ort.tgz
+      - name: C++ parity check (exits 1 if any output is 1e-3 deg or more from PyTorch)
+        run: ORT_DIR=$PWD/onnxruntime-linux-x64-1.30.0 scripts/slice6_cpp.sh
