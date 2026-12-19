@@ -1,0 +1,70 @@
+"""Slice 8: detect a friction shift from the prediction residual instead of ensemble disagreement.
+Score = mean over a W-step window of |predicted - measured| next joint positions (one nominal MLP).
+Threshold = 95th percentile of the score on nominal calibration episodes (env seed 1).
+Alarm rate on fresh episodes (env seed 2) at friction x0.5 / x1 / x2 / x4; x1 = false-alarm rate.
+Second detector, per episode: median residual of the episode; alarm if above the largest calibration-episode median.
+Writes runs/slice8_residual_detector.json.  Usage: python scripts/slice8.py [--epochs 30]
+"""
+import argparse, json, os, sys, time
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import numpy as np
+import torch
+from so_arm100_wm.data import collect
+from so_arm100_wm.models import MLPModel
+
+
+def residuals(model, d):
+    return np.linalg.norm(model.predict(d["S"], d["A"])[:, :6] - d["S1"][:, :6], axis=1)
+
+
+def episode_medians(model, d):
+    r = residuals(model, d)
+    return np.array([np.median(r[d["ep"] == e]) for e in np.unique(d["ep"])])
+
+
+def window_scores(model, d, W):
+    r = residuals(model, d)
+    out = []
+    for e in np.unique(d["ep"]):
+        x = r[d["ep"] == e]
+        out.append(np.convolve(x, np.ones(W) / W, mode="valid"))  # windows inside one episode only
+    return np.concatenate(out)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--task", default="pick_place:red")
+    ap.add_argument("--train", type=int, default=40)
+    ap.add_argument("--episodes", type=int, default=10)
+    ap.add_argument("--epochs", type=int, default=30)
+    ap.add_argument("--W", type=int, default=10)
+    ap.add_argument("--q", type=float, default=95)
+    ap.add_argument("--test-friction", default="0.5,1,2,4")
+    ap.add_argument("--threads", type=int, default=2)
+    ap.add_argument("--out", default="runs/slice8_residual_detector.json")
+    a = ap.parse_args()
+    torch.set_num_threads(a.threads)
+    t0 = time.time()
+    tr = collect(a.task, a.train, seed=0)
+    m = MLPModel(epochs=a.epochs, seed=0).fit(tr["S"], tr["A"], tr["S1"])
+    cal = collect(a.task, a.episodes, seed=1)
+    thr = float(np.percentile(window_scores(m, cal, a.W), a.q))
+    thr_ep = float(episode_medians(m, cal).max())
+    res = {}
+    for f in [float(x) for x in a.test_friction.split(",")]:
+        te = collect(a.task, a.episodes, seed=2, physics={"frictionloss": f})
+        sc, em = window_scores(m, te, a.W), episode_medians(m, te)
+        res[f"x{f:g}"] = {"alarm_rate": float((sc > thr).mean()), "score_median": float(np.median(sc)),
+                          "windows": int(len(sc)), "episode_alarms": int((em > thr_ep).sum()),
+                          "episodes": int(len(em)), "episode_medians": em.tolist()}
+        print(f"x{f:g}: alarm rate {res[f'x{f:g}']['alarm_rate']:.3f}, median score "
+              f"{1e3*np.median(sc):.2f} mrad (threshold {1e3*thr:.2f}); episodes flagged "
+              f"{int((em > thr_ep).sum())}/{len(em)} (threshold {1e3*thr_ep:.2f})", flush=True)
+    out = {"args": vars(a), "threshold": thr, "threshold_episode": thr_ep, "unit": "rad, joint positions", "results": res,
+           "wall_s": round(time.time() - t0, 1)}
+    json.dump(out, open(a.out, "w"), indent=1)
+    print(f"{out['wall_s']} s -> {a.out}")
+
+
+if __name__ == "__main__":
+    main()

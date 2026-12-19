@@ -185,3 +185,20 @@ def test_readme_slice7_matches_json():
     assert abs(B["x4"]["dis_median"] / B["x1"]["dis_median"] - 1) < 0.1
     assert B["x4"]["err_median"] / B["x1"]["err_median"] > 2
     assert f"{B['x4']['err_median'] / B['x1']['err_median']:.1f}x its x1 value" in readme
+
+
+def test_readme_slice8_matches_json():
+    d = json.loads((ROOT / "runs/slice8_residual_detector.json").read_text())
+    readme = (ROOT / "README.md").read_text()
+    R = d["results"]
+    m = lambda v: f"{1e3 * v:.2f}"
+    for f in ["x0.5", "x1", "x2", "x4"]:
+        r = R[f]
+        w = f"| {f} | {100 * r['alarm_rate']:.1f} % | {m(r['score_median'])} | {r['episode_alarms']}/{r['episodes']} |"
+        assert w in readme, w
+    assert f"95th pct = {m(d['threshold'])} mrad" in readme and f"episode median > {m(d['threshold_episode'])} mrad" in readme
+    # the claims: window alarms flat 5-7 %, episode median flags all of x2 and x4
+    assert all(0.05 <= R[f]["alarm_rate"] < 0.075 for f in R)
+    assert R["x2"]["episode_alarms"] == R["x2"]["episodes"] == R["x4"]["episode_alarms"]
+    steps = R["x1"]["windows"] // R["x1"]["episodes"] + d["args"]["W"] - 1
+    assert f"a whole episode ({steps} steps, {steps / 20:g} s at 20 Hz)" in readme

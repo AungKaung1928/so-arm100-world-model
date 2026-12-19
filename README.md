@@ -63,7 +63,7 @@ Models trained on nominal physics (as above), tested on 10 episodes (env seed 1)
 - Closed loop is unchanged at all three settings: MPC replans from the measured state every step, and the reach goal tolerates the extra error.
 - The x1 row repeats slice 3's settings: 58/60 here vs 59/60 there for the ensemble MPC. The one-episode difference was not traced.
 
-Limit: one physics parameter, one goal, simulated arm. Members trained on different friction: slice 7 (they do not flag it either). Open: a signal from the residual between predicted and measured state.
+Limit: one physics parameter, one goal, simulated arm. Members trained on different friction: slice 7 (they do not flag it either). A residual-based detector: slice 8.
 
 ## Slice 5: the same models on real SO-100 joints
 
@@ -139,6 +139,21 @@ Slice 4's ensemble missed a friction shift because all members saw the same phys
 - At x4 disagreement no longer ranks error at all (Spearman 0.02 / 0.05).
 - Likely reason, not measured here: disagreement is a function of (state, action) only, so it can flag a shift only if the visited states move, and the members' spread looks the same at every test friction. The prediction residual (predicted vs measured next state) does rise with the shift (the median error column). Using it as an online detector is not built yet.
 
+## Slice 8: detect the shift from the residual
+
+Slice 7's ensembles never flagged the friction change, but their prediction error did rise with it. Here one nominal MLP (40 episodes at x1, 30 epochs) is the detector: residual = |predicted - measured| next joint positions. Thresholds come from 10 nominal calibration episodes (env seed 1); alarms are counted on 10 fresh episodes (env seed 2) per friction. Numbers in `runs/slice8_residual_detector.json` (`python scripts/slice8.py`, 94 s, 2 threads).
+
+| friction | windows over threshold (10-step mean, 95th pct = 8.57 mrad) | median window score (mrad) | episodes flagged (episode median > 2.56 mrad) |
+|---|---|---|---|
+| x0.5 | 5.3 % | 2.26 | 1/10 |
+| x1 | 6.7 % | 2.22 | 1/10 |
+| x2 | 5.4 % | 3.00 | 10/10 |
+| x4 | 6.3 % | 5.29 | 10/10 |
+
+- The 10-step window mean fails: its threshold is set by the heavy tail of nominal errors, so the alarm rate stays at 5-7 % at every friction even though the median score more than doubles at x4.
+- The episode median works for higher friction: 10/10 episodes flagged at x2 and x4, 1/10 false alarm at x1. Lower friction (x0.5) is not detected (1/10): its error barely moves.
+- Limit: a whole episode (250 steps, 12.5 s at 20 Hz) per decision, 10 episodes per cell, one parameter, simulated arm.
+
 ## Slice 6: the real-data model in C++ (ONNX Runtime)
 
 `scripts/slice6_export.py` retrains the slice-5 MLP (stacking, split seed 0) and exports it to `runs/wm_real_mlp.onnx` with normalisation and the residual folded in, float32: inputs s, a (SO-100 degrees), output s'. 70,662 parameters, 284 kB. `cpp/wm_infer.cpp` loads it with the ONNX Runtime 1.30.0 C++ API, runs 1,000 real test rows one per call on one pinned core, and exits 1 if any output differs from the PyTorch float64 prediction by 1e-3 deg or more (a corrupted reference row exits 1). Numbers in `runs/slice6_cpp.json` (`ORT_DIR=... scripts/slice6_cpp.sh`, 3 runs).
@@ -168,12 +183,13 @@ python scripts/plot_slice2.py   # writes docs/slice2_disagreement.png
 python scripts/slice3.py        # about 2 min, writes runs/slice3_mpc.json
 python scripts/slice4.py        # about 5 min, writes runs/slice4_friction.json
 python scripts/slice7.py --epochs 30   # about 4 min, writes runs/slice7_dr_ensemble.json
+python scripts/slice8.py        # about 1.5 min, writes runs/slice8_residual_detector.json
 python scripts/slice5.py --parquet svla_so100_stacking.parquet   # 15 s, needs the dataset file + pandas, pyarrow
 python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
 python scripts/slice5_twin.py --parquet svla_so100_stacking.parquet       # 19 s
 python scripts/slice6_export.py --parquet svla_so100_stacking.parquet   # writes runs/wm_real_mlp.onnx
 ORT_DIR=<onnxruntime 1.30.0> scripts/slice6_cpp.sh                      # C++ check, writes runs/slice6_cpp.json
-python -m pytest -q tests       # 22 passed
+python -m pytest -q tests       # 23 passed
 ```
 
 ## Next slices
