@@ -153,7 +153,8 @@ Slice 7's ensembles never flagged the friction change, but their prediction erro
 - The 10-step window mean fails: its threshold is set by the heavy tail of nominal errors, so the alarm rate stays at 5-7 % at every friction even though the median score more than doubles at x4.
 - The episode median works for higher friction: 10/10 episodes flagged at x2 and x4, 1/10 false alarm at x1. Lower friction (x0.5) is not detected (1/10): its error barely moves.
 - Decision speed: on the first 25 / 50 / 100 steps only (thresholds from the calibration episodes' same prefix: 5.31 / 5.57 / 4.82 mrad), x2 is flagged in 0 / 0 / 0 of 10 episodes and x4 in 5 / 5 / 7, with 0 false alarms. Early steps have about twice the nominal residual of the full episode, so x2 needs the whole episode.
-- Limit: a whole episode (250 steps, 12.5 s at 20 Hz) per decision, 10 episodes per cell, one parameter, simulated arm.
+- Sequential test (CUSUM on residuals clipped at the nominal 90th percentile, drift = nominal median, threshold = largest value on any calibration episode): x4 flagged in 10/10 episodes after 94-132 steps (median 114, 5.7 s), x2 in 6/10 after 134-242 steps, 0 false alarms at x1. Faster than waiting for the episode for large shifts, weaker than the episode median for x2.
+- Limit: the episode-median test needs a whole episode (250 steps, 12.5 s at 20 Hz) per decision, 10 episodes per cell, one parameter, simulated arm.
 
 ## Slice 6: the real-data model in C++ (ONNX Runtime)
 

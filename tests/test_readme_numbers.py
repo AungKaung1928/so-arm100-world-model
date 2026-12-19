@@ -207,3 +207,10 @@ def test_readme_slice8_matches_json():
          f"{pa('x4', '25')} / {pa('x4', '50')} / {pa('x4', '100')}, with {pa('x1', '100')} false alarms")
     assert w in readme, w
     assert all(d["threshold_prefix"][T] > 1.8 * d["threshold_episode"] for T in ("25", "50", "100"))  # "about twice"
+    det = lambda f: [x for x in R[f]["cusum_delays"] if x is not None]
+    x2, x4 = det("x2"), det("x4")
+    w = (f"x4 flagged in {len(x4)}/10 episodes after {min(x4)}-{max(x4)} steps (median {np.median(x4):g}, "
+         f"{np.median(x4) / 20:.1f} s), x2 in {len(x2)}/10 after {min(x2)}-{max(x2)} steps, "
+         f"{len(det('x1'))} false alarms at x1")
+    assert w in readme, w
+    assert len(x2) < R["x2"]["episode_alarms"]  # "weaker than the episode median for x2"
