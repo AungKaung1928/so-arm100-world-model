@@ -109,6 +109,21 @@ Data: the public LeRobot dataset `lerobot/svla_so100_stacking` (one parquet file
 
 Limit: one real dataset, one task, offsets from a fit with two joints at their bound.
 
+### Second dataset: `svla_so100_pickplace`
+
+Same scripts on `lerobot/svla_so100_pickplace` (19,581 transitions, 50 episodes), twin with the offsets fitted on this dataset (`--offsets -17.622 -39.892 36.525 -54.88 -89.912`, so-arm100-sim `runs/real2sim_fit.json`). Tested on real episodes. Numbers in `runs/slice5_real_pickplace.json`, `runs/slice5_twin_pickplace.json`.
+
+| trained on | 1-step RMSE (deg) | 10-step RMSE (deg) |
+|---|---|---|
+| real, zero (s' = s) | 0.692 ± 0.013 | 6.090 ± 0.097 |
+| real, linear | 0.166 ± 0.003 | 0.877 ± 0.015 |
+| real, MLP | 0.173 ± 0.005 | 0.625 ± 0.037 |
+| MuJoCo twin, linear | 0.198 ± 0.003 | 0.924 ± 0.014 |
+| MuJoCo twin, MLP | 0.207 ± 0.003 | 0.703 ± 0.034 |
+
+- Same pattern: the twin-trained MLP is 12 % above the real-trained one at 10 steps. At 1 step the real-trained linear model is slightly better than the MLP here (0.166 vs 0.173 deg); the MLP gain shows only over 10 steps.
+- Twin and real states differ by 0.49 deg RMSE, lower than on stacking, but the servo parameters were fitted on 10 of these episodes, so this number is partly in-sample.
+
 ## Run
 
 Python 3.10+, CPU only.
@@ -126,7 +141,7 @@ python scripts/slice4.py        # about 5 min, writes runs/slice4_friction.json
 python scripts/slice5.py --parquet svla_so100_stacking.parquet   # 15 s, needs the dataset file + pandas, pyarrow
 python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
 python scripts/slice5_twin.py --parquet svla_so100_stacking.parquet       # 19 s
-python -m pytest -q tests       # 18 passed
+python -m pytest -q tests       # 19 passed
 ```
 
 ## Next slices

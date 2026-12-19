@@ -136,3 +136,22 @@ def test_readme_slice5_twin_matches_json():
            f"({m(r, 'k10'):.3f} vs {m(real, 'k10'):.3f} deg)" in readme
     assert f"1-step error is {round(100 * (m(r, 'one_step') / m(real, 'one_step') - 1))} % higher" in readme
     assert f"differ by {t['twin_vs_real_state_rmse_deg']:.2f} deg RMSE" in readme
+
+
+def test_readme_slice5_pickplace_matches_json():
+    r = json.loads((ROOT / "runs/slice5_real_pickplace.json").read_text())
+    t = json.loads((ROOT / "runs/slice5_twin_pickplace.json").read_text())
+    readme = (ROOT / "README.md").read_text()
+    f = lambda v: f"{np.mean(v):.3f} ± {np.std(v):.3f}"
+    R, T = r["results"], t["results"]
+    for label, d in [("real, zero (s' = s)", R["zero"]), ("real, linear", R["linear"]), ("real, MLP", R["mlp"]),
+                     ("MuJoCo twin, linear", T["twin linear"]), ("MuJoCo twin, MLP", T["twin MLP"])]:
+        w = f"| {label} | {f(d['one_step'])} | {f(d['k10'])} |"
+        assert w in readme, w
+    inc = round(100 * (np.mean(T["twin MLP"]["k10"]) / np.mean(R["mlp"]["k10"]) - 1))
+    assert f"twin-trained MLP is {inc} % above the real-trained one" in readme
+    assert f"({r['rows']:,} transitions, {r['episodes']} episodes)" in readme
+    assert f"differ by {t['twin_vs_real_state_rmse_deg']:.2f} deg RMSE, lower than on stacking" in readme
+    assert t["offset_deg"] == [-17.622, -39.892, 36.525, -54.88, -89.912]
+    lin, mlp = np.mean(R["linear"]["one_step"]), np.mean(R["mlp"]["one_step"])
+    assert lin < mlp and f"slightly better than the MLP here ({lin:.3f} vs {mlp:.3f} deg)" in readme

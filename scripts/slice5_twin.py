@@ -17,8 +17,8 @@ from slice5 import load, subset, ARM
 FITTED = dict(kp=38.7682, dampratio=0.7589, armature=0.1032, frictionloss=0.2494, damping=0.1063)  # so-arm100-sim runs/real2sim_fit.json
 
 
-def twin(path):
-    model, off = RR.build(RR.Params(**FITTED)), np.deg2rad(R.OFFSET_DEG)
+def twin(path, offset_deg):
+    model, off = RR.build(RR.Params(**FITTED)), np.deg2rad(offset_deg)
     S, A, S1, ep = [], [], [], []
     for e, (act, st) in RR.load_episodes(path).items():
         q = RR.replay(model, RR.to_sim(act, np.ones(5), off), RR.to_sim(st, np.ones(5), off)[0])
@@ -34,11 +34,13 @@ def main():
     ap.add_argument("--test-eps", type=int, default=12)
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--k", type=int, default=10)
+    ap.add_argument("--offsets", type=float, nargs=5, default=R.OFFSET_DEG.tolist(),
+                    help="real->sim zero offsets (deg) fitted for this dataset; default = stacking")
     ap.add_argument("--out", default="runs/slice5_twin.json")
     a = ap.parse_args()
     torch.set_num_threads(2)
     t0 = time.time()
-    real, tw = load(a.parquet), twin(a.parquet)
+    real, tw = load(a.parquet), twin(a.parquet, np.array(a.offsets))
     eps = np.unique(real["ep"])
     rows = {}
     for s in range(a.seeds):
@@ -51,7 +53,7 @@ def main():
     for n, r in rows.items():
         print(n, f"{np.mean(r['one_step']):.3f} ± {np.std(r['one_step']):.3f}", f"{np.mean(r['k10']):.3f} ± {np.std(r['k10']):.3f}")
     tw_err = float(np.sqrt(((tw["S"][:, :5] - subset(real, eps)["S"][:, :5]) ** 2).mean())) if len(tw["S"]) == len(real["S"]) else None
-    out = {"args": dict(vars(a), parquet=os.path.basename(a.parquet)), "fitted": FITTED, "offset_deg": R.OFFSET_DEG.tolist(),
+    out = {"args": dict(vars(a), parquet=os.path.basename(a.parquet)), "fitted": FITTED, "offset_deg": list(a.offsets),
            "twin_rows": int(len(tw["S"])), "twin_vs_real_state_rmse_deg": tw_err, "unit": "deg, 5 arm joints, 30 fps",
            "results": rows, "wall_s": round(time.time() - t0, 1)}
     json.dump(out, open(a.out, "w"), indent=1)
