@@ -170,6 +170,14 @@ Slice 7's ensembles never flagged the friction change, but their prediction erro
 - Sequential test (CUSUM on residuals clipped at the nominal 90th percentile, drift = nominal median, threshold = largest value on any calibration episode): x4 flagged in 10/10 episodes after 94-132 steps (median 114, 5.7 s), x2 in 6/10 after 134-242 steps, 0 false alarms at x1. Faster than waiting for the episode for large shifts, weaker than the episode median for x2.
 - Limit: the episode-median test needs a whole episode (250 steps, 12.5 s at 20 Hz) per decision, 10 episodes per cell, one parameter, simulated arm.
 
+### On real data
+
+`scripts/slice8_real.py`: the slice-5 MLP trained on real stacking episodes, the episode-median test, threshold = largest median of 6 held-out stacking episodes (0.387 deg). Numbers in `runs/slice8_real.json` (about 1 min, 2 threads).
+
+- Other 6 held-out stacking episodes: 0 flagged (median residual 0.29 deg).
+- `svla_so100_pickplace` episodes (same arm type, another calibration and task): 49/50 flagged (median residual 0.46 deg).
+- Limit: the test says "not the data the model knows", not why: calibration, task and operator all change at once here. 6 calibration episodes.
+
 ## Run
 
 Python 3.10+, CPU only.
@@ -186,12 +194,13 @@ python scripts/slice3.py        # about 2 min, writes runs/slice3_mpc.json
 python scripts/slice4.py        # about 5 min, writes runs/slice4_friction.json
 python scripts/slice7.py --epochs 30   # about 4 min, writes runs/slice7_dr_ensemble.json
 python scripts/slice8.py        # about 1.5 min, writes runs/slice8_residual_detector.json
+python scripts/slice8_real.py --stacking svla_so100_stacking.parquet --pickplace <pickplace parquet>
 python scripts/slice5.py --parquet svla_so100_stacking.parquet   # 15 s, needs the dataset file + pandas, pyarrow
 python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
 python scripts/slice5_twin.py --parquet svla_so100_stacking.parquet       # 19 s
 python scripts/slice6_export.py --parquet svla_so100_stacking.parquet   # writes runs/wm_real_mlp.onnx
 ORT_DIR=<onnxruntime 1.30.0> scripts/slice6_cpp.sh                      # C++ check, writes runs/slice6_cpp.json
-python -m pytest -q tests       # 23 passed
+python -m pytest -q tests       # 24 passed
 ```
 
 ## Next slices

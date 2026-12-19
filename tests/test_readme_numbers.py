@@ -214,3 +214,15 @@ def test_readme_slice8_matches_json():
          f"{len(det('x1'))} false alarms at x1")
     assert w in readme, w
     assert len(x2) < R["x2"]["episode_alarms"]  # "weaker than the episode median for x2"
+
+
+def test_readme_slice8_real_matches_json():
+    d = json.loads((ROOT / "runs/slice8_real.json").read_text())
+    readme = (ROOT / "README.md").read_text()
+    for w in [f"held-out stacking episodes ({d['threshold']:.3f} deg)",
+              f"Other {d['stacking_episodes']} held-out stacking episodes: {d['stacking_false_alarms']} flagged "
+              f"(median residual {np.median(d['stacking_heldout_medians']):.2f} deg)",
+              f"{d['pickplace_flagged']}/{d['pickplace_episodes']} flagged "
+              f"(median residual {np.median(d['pickplace_medians']):.2f} deg)"]:
+        assert w in readme, w
+    assert d["threshold"] == max(d["calibration_medians"])
