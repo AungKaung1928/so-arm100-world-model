@@ -191,7 +191,7 @@ Slice 7's ensembles never flagged the friction change, but their prediction erro
 | 43 | 0.692 ± 0.011 | 0.631 ± 0.008 |
 
 - The twin model with no real data (0.790) beats a model trained from scratch on 10 real episodes (1.105).
-- Fine-tuning on 2, 5 or 10 episodes makes it worse than not fine-tuning: 3,000 steps on a few episodes overfit them. With a 10x smaller fine-tune learning rate (1e-4, `--ft-lr 1e-4`, `runs/slice9_finetune_lr1e-4.json`) the damage shrinks (1.610 / 1.010 / 0.789 for N = 2 / 5 / 10) but only ties the twin alone at N = 10 (0.789 vs 0.790, inside the seed spread) and stays worse at N = 2 and 5, and at N = 43 it is worse (0.694). Fine-tuning only the output layer (`--last-only`, `runs/slice9_finetune_last_layer.json`, lr 1e-3): 1.456 / 0.900 / 0.774 for N = 2 / 5 / 10, so still worse than the twin alone at 2 and 5 and level with it at 10 (± 0.048 across seeds); 0.699 at N = 43. Fewer steps were not tried.
+- Fine-tuning on 2, 5 or 10 episodes makes it worse than not fine-tuning: 3,000 steps on a few episodes overfit them. With a 10x smaller fine-tune learning rate (1e-4, `--ft-lr 1e-4`, `runs/slice9_finetune_lr1e-4.json`) the damage shrinks (1.610 / 1.010 / 0.789 for N = 2 / 5 / 10) but only ties the twin alone at N = 10 (0.789 vs 0.790, inside the seed spread) and stays worse at N = 2 and 5, and at N = 43 it is worse (0.694). Fine-tuning only the output layer (`--last-only`, `runs/slice9_finetune_last_layer.json`, lr 1e-3): 1.456 / 0.900 / 0.774 for N = 2 / 5 / 10, so still worse than the twin alone at 2 and 5 and level with it at 10 (± 0.048 across seeds); 0.699 at N = 43. With 300 instead of 3,000 steps (`--steps 300`, `runs/slice9_finetune_300steps.json`): 1.446 / 0.975 / 0.792 for N = 2 / 5 / 10. None of the three variants beats the twin alone by more than the seed spread with 10 or fewer real episodes.
 - With all 43 training episodes fine-tuning is best: 0.631 vs 0.692 from scratch (9 % lower). From scratch on 43 episodes is below slice 5's 0.737 because it gets more gradient steps than slice 5's 30 epochs.
 
 ## Run
@@ -217,7 +217,7 @@ python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
 python scripts/slice5_twin.py --parquet svla_so100_stacking.parquet       # 19 s
 python scripts/slice6_export.py --parquet svla_so100_stacking.parquet   # writes runs/wm_real_mlp.onnx
 ORT_DIR=<onnxruntime 1.30.0> scripts/slice6_cpp.sh                      # C++ check, writes runs/slice6_cpp.json
-python -m pytest -q tests       # 27 passed
+python -m pytest -q tests       # 28 passed
 ```
 
 ## Next slices
