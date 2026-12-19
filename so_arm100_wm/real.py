@@ -2,12 +2,13 @@
 state/action format (rad, 20 Hz, delta actions): s = [q, dq * QVEL_SCALE, target], a = dtarget / DELTA_SCALE.
 
 Arm joints 0-4 only. Joint order and sign match the MuJoCo model (sign +1 on all five);
-OFFSET_DEG is the real->sim zero offset fitted on lerobot/svla_so100_pickplace
-(so-arm100-sim runs/real2sim_fit.json, commit 8ff3a99). The gripper is not mapped: callers fill it.
+OFFSET_DEG is the real->sim zero offset fitted on lerobot/svla_so100_stacking (so-arm100-sim
+runs/real2sim_transfer.json; LeRobot zeros are per calibration, so offsets are per dataset; joints 1, 2
+hit the fit bound there). The gripper is not mapped: callers fill it.
 """
 import numpy as np
 
-OFFSET_DEG = np.array([-17.622, -39.892, 36.525, -54.88, -89.912])
+OFFSET_DEG = np.array([0.088, -53.839, 77.13, -90.628, -86.528])
 REAL_FPS, SIM_HZ = 30.0, 20.0
 DELTA_SCALE = 0.05   # rad per step at a saturated delta action, arm joints (so_arm100_sim.env)
 QVEL_SCALE = 0.1     # so_arm100_wm.data

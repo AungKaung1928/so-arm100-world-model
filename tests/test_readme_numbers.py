@@ -110,3 +110,13 @@ def test_readme_slice5_transfer_matches_json():
     assert f"{round(100 * (1 - k('sim linear') / k('zero')))} % below no motion" in readme
     assert f"still {round(k('sim linear') / k('real linear'))}x the real-trained" in readme
     assert f"{100 * d['real_action_clipped_frac']:.1f} % of real action entries" in readme
+
+
+def test_readme_slice5_coverage_matches_json():
+    c = json.loads((ROOT / "runs/slice5_transfer.json").read_text())["coverage"]
+    readme = (ROOT / "README.md").read_text()
+    assert c["real_rows_inside_all"] == 0.0 and "no real row has all 5 arm joints inside" in readme
+    lo, hi = c["real_q_p1_p99_deg"], c["sim_q_p1_p99_deg"]
+    assert c["real_rows_inside_per_joint"][3] == 0.0
+    assert f"real {lo[0][3]} to {lo[1][3]} deg vs sim {hi[0][3]} to {hi[1][3]} deg" in readme
+    assert f"inside on {round(100 * c['real_rows_inside_per_joint'][1])} % of rows" in readme

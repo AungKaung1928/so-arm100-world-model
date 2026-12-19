@@ -49,6 +49,12 @@ def main():
     sim = collect("pick_place:red", 40, seed=0)
     real, clipped = real_sim_format(a.parquet, sim["S"][:, 5].mean(), sim["S"][:, 17].mean())
     eps = np.unique(real["ep"])
+    lo, hi = np.percentile(sim["S"][:, :5], 1, 0), np.percentile(sim["S"][:, :5], 99, 0)
+    q = real["S"][:, :5]
+    coverage = {"sim_q_p1_p99_deg": np.round(np.rad2deg([lo, hi]), 1).tolist(),
+                "real_q_p1_p99_deg": np.round(np.rad2deg(np.percentile(q, [1, 99], 0)), 1).tolist(),
+                "real_rows_inside_per_joint": np.round(((q >= lo) & (q <= hi)).mean(0), 3).tolist(),
+                "real_rows_inside_all": round(float(np.all((q >= lo) & (q <= hi), 1).mean()), 3)}
     deg = lambda v: float(np.rad2deg(v))
     sub = lambda d, m: {k: v[m] for k, v in d.items()}
     rows = {}
@@ -71,7 +77,7 @@ def main():
         print(f"| {n} | {f(r['one_step'])} | {f(r[f'k{a.k}'])} |")
     args = dict(vars(a), parquet=os.path.basename(a.parquet))
     out = {"args": args, "sim_rows": int(len(sim["S"])), "real_rows": int(len(real["S"])),
-           "real_episodes": int(len(eps)), "real_action_clipped_frac": round(clipped, 4),
+           "real_episodes": int(len(eps)), "real_action_clipped_frac": round(clipped, 4), "coverage": coverage,
            "unit": "deg, 5 arm joints, 20 Hz", "offset_deg": R.OFFSET_DEG.tolist(),
            "results": rows, "wall_s": round(time.time() - t0, 1)}
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)

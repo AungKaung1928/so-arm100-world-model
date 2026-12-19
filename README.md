@@ -80,21 +80,22 @@ Data: the public LeRobot dataset `lerobot/svla_so100_stacking` (one parquet file
 
 ### Sim-trained models on the real joints
 
-`so_arm100_wm/real.py` maps the real log into the sim model's format: degrees to radians with the zero offsets fitted in so-arm100-sim (`runs/real2sim_fit.json`, on `svla_so100_pickplace`), 30 fps resampled to 20 Hz, absolute targets turned into delta actions (2.7 % of real action entries exceed the sim's 1 rad/s limit and are clipped), gripper columns held at the sim mean. `tests/test_real_map.py` checks units, timing and that state target + action gives the next target. Same 12 real test episodes per seed as above, error on the 5 arm joints at 20 Hz. Numbers in `runs/slice5_transfer.json` (`python scripts/slice5_transfer.py --parquet <file>`, 76 s, 2 threads).
+`so_arm100_wm/real.py` maps the real log into the sim model's format: degrees to radians with the zero offsets so-arm100-sim fitted on this dataset (`runs/real2sim_transfer.json`; LeRobot zeros are per calibration), 30 fps resampled to 20 Hz, absolute targets turned into delta actions (2.7 % of real action entries exceed the sim's 1 rad/s limit and are clipped), gripper columns held at the sim mean. `tests/test_real_map.py` checks units, timing and that state target + action gives the next target. Same 12 real test episodes per seed as above, error on the 5 arm joints at 20 Hz. Numbers in `runs/slice5_transfer.json` (`python scripts/slice5_transfer.py --parquet <file>`, 76 s, 2 threads).
 
 | model | 1-step RMSE (deg) | 10-step RMSE (deg) |
 |---|---|---|
 | zero (s' = s) | 0.931 ± 0.005 | 6.587 ± 0.027 |
-| sim-trained linear | 0.236 ± 0.003 | 3.428 ± 0.050 |
-| sim-trained MLP | 0.566 ± 0.042 | 8.229 ± 1.528 |
+| sim-trained linear | 0.306 ± 0.004 | 4.477 ± 0.059 |
+| sim-trained MLP | 0.758 ± 0.097 | 10.965 ± 2.304 |
 | real-trained linear | 0.096 ± 0.003 | 1.100 ± 0.010 |
 | real-trained MLP | 0.095 ± 0.002 | 0.804 ± 0.019 |
 
-- The sim-trained MLP is worse than predicting no motion at 10 steps (8.23 vs 6.59 deg), with a large spread across seeds. The best model in sim is the worst on the real arm.
-- The sim-trained linear model transfers in part: 48 % below no motion at 10 steps, still 3x the real-trained linear error.
-- Not tested yet: which mismatch causes the MLP failure (state range of the scripted sim episodes vs teleop, offsets fitted on a different dataset, finite-difference velocity, the clipped actions).
+- The sim-trained MLP is worse than predicting no motion at 10 steps (10.96 vs 6.59 deg), with a large spread across seeds. The best model in sim is the worst on the real arm.
+- The sim-trained linear model transfers in part: 32 % below no motion at 10 steps, still 4x the real-trained linear error.
+- Coverage: no real row has all 5 arm joints inside the sim training range (1st-99th percentile of the scripted episodes). Wrist flex is never inside: real -55.5 to -3.8 deg vs sim 56.4 to 92.4 deg; shoulder lift is inside on 34 % of rows. So the MLP is extrapolating everywhere, and this data cannot separate a coverage gap from a physics gap.
+- Not tested yet: training on sim states that cover the real range (replay the real commands in MuJoCo), and whether the wrist flex sign or offset is wrong (offsets for joints 1 and 2 sit at the fit bound in so-arm100-sim).
 
-Limit: one real dataset, one task; the zero offsets come from a different dataset of the same arm.
+Limit: one real dataset, one task, offsets from a fit with two joints at their bound.
 
 ## Run
 
@@ -112,7 +113,7 @@ python scripts/slice3.py        # about 2 min, writes runs/slice3_mpc.json
 python scripts/slice4.py        # about 5 min, writes runs/slice4_friction.json
 python scripts/slice5.py --parquet svla_so100_stacking.parquet   # 15 s, needs the dataset file + pandas, pyarrow
 python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
-python -m pytest -q tests       # 16 passed
+python -m pytest -q tests       # 17 passed
 ```
 
 ## Next slices
