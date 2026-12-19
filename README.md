@@ -93,7 +93,19 @@ Data: the public LeRobot dataset `lerobot/svla_so100_stacking` (one parquet file
 - The sim-trained MLP is worse than predicting no motion at 10 steps (10.96 vs 6.59 deg), with a large spread across seeds. The best model in sim is the worst on the real arm.
 - The sim-trained linear model transfers in part: 32 % below no motion at 10 steps, still 4x the real-trained linear error.
 - Coverage: no real row has all 5 arm joints inside the sim training range (1st-99th percentile of the scripted episodes). Wrist flex is never inside: real -55.5 to -3.8 deg vs sim 56.4 to 92.4 deg; shoulder lift is inside on 34 % of rows. So the MLP is extrapolating everywhere, and this data cannot separate a coverage gap from a physics gap.
-- Not tested yet: training on sim states that cover the real range (replay the real commands in MuJoCo), and whether the wrist flex sign or offset is wrong (offsets for joints 1 and 2 sit at the fit bound in so-arm100-sim).
+- Not tested yet: whether the wrist flex sign or offset is wrong (offsets for joints 1 and 2 sit at the fit bound in so-arm100-sim).
+
+### Coverage or physics? A MuJoCo twin of the real episodes
+
+`scripts/slice5_twin.py` replays every real episode's commands in MuJoCo (so-arm100-sim `real_replay`, servo parameters fitted on real SO-100 data), so the sim states cover the real range. Models trained on the twin episodes, tested on the same real test episodes as the first slice-5 table (deg, 30 fps). Numbers in `runs/slice5_twin.json` (19 s, 2 threads).
+
+| trained on | 1-step RMSE (deg) | 10-step RMSE (deg) |
+|---|---|---|
+| MuJoCo twin, linear | 0.254 ± 0.017 | 1.235 ± 0.032 |
+| MuJoCo twin, MLP | 0.202 ± 0.014 | 0.790 ± 0.007 |
+
+- With the real state range covered, the sim-trained MLP is 7 % above the real-trained one at 10 steps (0.790 vs 0.737 deg), down from worse than no motion. Most of the sim-to-real failure above was coverage, not physics.
+- The fitted sim still differs from the real arm: twin and real states differ by 0.80 deg RMSE over whole episodes, and the 1-step error is 18 % higher than real-trained.
 
 Limit: one real dataset, one task, offsets from a fit with two joints at their bound.
 
@@ -113,7 +125,8 @@ python scripts/slice3.py        # about 2 min, writes runs/slice3_mpc.json
 python scripts/slice4.py        # about 5 min, writes runs/slice4_friction.json
 python scripts/slice5.py --parquet svla_so100_stacking.parquet   # 15 s, needs the dataset file + pandas, pyarrow
 python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
-python -m pytest -q tests       # 17 passed
+python scripts/slice5_twin.py --parquet svla_so100_stacking.parquet       # 19 s
+python -m pytest -q tests       # 18 passed
 ```
 
 ## Next slices

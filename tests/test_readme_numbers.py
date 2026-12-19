@@ -120,3 +120,19 @@ def test_readme_slice5_coverage_matches_json():
     assert c["real_rows_inside_per_joint"][3] == 0.0
     assert f"real {lo[0][3]} to {lo[1][3]} deg vs sim {hi[0][3]} to {hi[1][3]} deg" in readme
     assert f"inside on {round(100 * c['real_rows_inside_per_joint'][1])} % of rows" in readme
+
+
+def test_readme_slice5_twin_matches_json():
+    t = json.loads((ROOT / "runs/slice5_twin.json").read_text())
+    real = json.loads((ROOT / "runs/slice5_real.json").read_text())["results"]
+    readme = (ROOT / "README.md").read_text()
+    r = t["results"]
+    f = lambda v: f"{np.mean(v):.3f} ± {np.std(v):.3f}"
+    for name, label in [("twin linear", "MuJoCo twin, linear"), ("twin MLP", "MuJoCo twin, MLP")]:
+        w = f"| {label} | {f(r[name]['one_step'])} | {f(r[name]['k10'])} |"
+        assert w in readme, w
+    m = lambda d, k: np.mean(d["mlp" if d is real else "twin MLP"][k])
+    assert f"{round(100 * (m(r, 'k10') / m(real, 'k10') - 1))} % above the real-trained one at 10 steps " \
+           f"({m(r, 'k10'):.3f} vs {m(real, 'k10'):.3f} deg)" in readme
+    assert f"1-step error is {round(100 * (m(r, 'one_step') / m(real, 'one_step') - 1))} % higher" in readme
+    assert f"differ by {t['twin_vs_real_state_rmse_deg']:.2f} deg RMSE" in readme
