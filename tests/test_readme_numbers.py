@@ -76,3 +76,19 @@ def test_readme_slice4_matches_json():
     x1, x2 = d["results"]["x1"], d["results"]["x2"]
     assert x2["err_median"] > 1.4 * x1["err_median"] and x2["dis_median"] <= x1["dis_median"]
     assert f"`python scripts/slice4.py`, {d['wall_s']:.0f} s, 4 threads" in readme
+
+
+def test_readme_slice5_matches_json():
+    d = json.loads((ROOT / "runs/slice5_real.json").read_text())
+    readme = (ROOT / "README.md").read_text()
+    r = d["results"]
+    f = lambda v: f"{np.mean(v):.3f} ± {np.std(v):.3f}"
+    for name, label in [("zero", "zero (s' = s)"), ("linear", "linear"), ("mlp", "MLP")]:
+        w = f"| {label} | {f(r[name]['one_step'])} | {f(r[name]['k10'])} |"
+        assert w in readme, w
+    assert f"{d['rows']:,} transitions in {d['episodes']} episodes" in readme
+    gain = lambda k: round(100 * (1 - np.mean(r["mlp"][k]) / np.mean(r["linear"][k])))
+    assert f"10-step error is {gain('k10')} % below linear" in readme
+    assert f"1-step gain is small ({gain('one_step')} %)" in readme
+    # each split holds test_eps distinct episodes
+    assert all(len(set(t)) == d["args"]["test_eps"] for t in d["test_episodes"])

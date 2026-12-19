@@ -1,13 +1,13 @@
-"""One-step and open-loop k-step error on joint positions (state[:6]), in radians."""
+"""One-step and open-loop k-step error on joint positions (state[:j], default 6), in the data's units."""
 import numpy as np
 
 
-def one_step_rmse(model, d):
+def one_step_rmse(model, d, j=6):
     P = model.predict(d["S"], d["A"])
-    return float(np.sqrt(((P[:, :6] - d["S1"][:, :6]) ** 2).mean()))
+    return float(np.sqrt(((P[:, :j] - d["S1"][:, :j]) ** 2).mean()))
 
 
-def k_step_rmse(model, d, k=10):
+def k_step_rmse(model, d, k=10, j=6):
     """Roll the model k steps from every start inside an episode, feeding its own predictions."""
     errs = []
     for e in np.unique(d["ep"]):
@@ -17,5 +17,5 @@ def k_step_rmse(model, d, k=10):
         s = S[starts]
         for j in range(k):
             s = model.predict(s, A[starts + j])
-        errs.append((s[:, :6] - S1[starts + k - 1, :6]) ** 2)
+        errs.append((s[:, :j] - S1[starts + k - 1, :j]) ** 2)
     return float(np.sqrt(np.concatenate(errs).mean()))

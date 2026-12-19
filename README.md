@@ -65,6 +65,21 @@ Models trained on nominal physics (as above), tested on 10 episodes (env seed 1)
 
 Limit: one physics parameter, one goal, simulated arm. Next step for the uncertainty question: members trained on randomised friction, or a disagreement signal from the residual between predicted and measured state.
 
+## Slice 5: the same models on real SO-100 joints
+
+Data: the public LeRobot dataset `lerobot/svla_so100_stacking` (one parquet file, joint state + action only, no images): 22,900 transitions in 55 episodes, 30 fps, joints in degrees. Split by episode (12 test episodes, a different split per seed, 3 seeds). Error on the 5 arm joints; the gripper is left out because its scale differs. Numbers in `runs/slice5_real.json` (`python scripts/slice5.py --parquet <file>`, 15 s, 2 threads).
+
+| model | 1-step RMSE (deg) | 10-step RMSE (deg) |
+|---|---|---|
+| zero (s' = s) | 0.620 ± 0.025 | 5.611 ± 0.223 |
+| linear | 0.191 ± 0.015 | 1.122 ± 0.036 |
+| MLP | 0.172 ± 0.008 | 0.737 ± 0.010 |
+
+- Same ranking as in sim: the MLP's 10-step error is 34 % below linear, the 1-step gain is small (10 %).
+- The units differ from slices 1-4 (degrees at 30 fps here, radians at 20 Hz in sim), so the numbers are not compared across the two.
+
+Limit: one dataset, one task, models trained on real data. The sim-trained models were not run on these joints: that needs the joint order, zero offsets and sign of the real arm mapped to the MuJoCo model first.
+
 ## Run
 
 Python 3.10+, CPU only.
@@ -79,7 +94,8 @@ python scripts/slice2.py        # about 1.5 min, writes runs/slice2_ensemble.jso
 python scripts/plot_slice2.py   # writes docs/slice2_disagreement.png
 python scripts/slice3.py        # about 2 min, writes runs/slice3_mpc.json
 python scripts/slice4.py        # about 5 min, writes runs/slice4_friction.json
-python -m pytest -q tests       # 11 passed
+python scripts/slice5.py --parquet svla_so100_stacking.parquet   # 15 s, needs the dataset file + pandas, pyarrow
+python -m pytest -q tests       # 12 passed
 ```
 
 ## Next slices
@@ -88,7 +104,7 @@ python -m pytest -q tests       # 11 passed
 2. ~~ensemble of 5, disagreement as uncertainty~~
 3. ~~CEM-MPC on the learned model vs the scripted expert~~
 4. ~~held-out physics (joint friction), error and disagreement under a wrong model~~
-5. 1-step joint error on public real SO-100 LeRobot episodes
+5. ~~1-step joint error on public real SO-100 LeRobot episodes~~
 6. ONNX export and a C++ inference check
 
 ## License
