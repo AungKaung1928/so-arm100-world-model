@@ -1,6 +1,6 @@
 # so-arm100-world-model
 
-A learned state-dynamics model for the [so-arm100-sim](https://github.com/AungKaung1928/so-arm100-sim) MuJoCo bench, CPU only. Learn s' = s + f(s, a), then test it: uncertainty (slice 2), planning (3), wrong physics (4, 7, 8), real SO-100 joints (5) and C++ inference (6).
+A learned state-dynamics model for the [so-arm100-sim](https://github.com/AungKaung1928/so-arm100-sim) MuJoCo bench, CPU only. Learn s' = s + f(s, a), then test it: uncertainty (slice 2), planning (3), wrong physics (4, 7, 8), real SO-100 joints (5, 9) and C++ inference (6).
 
 Slice 1 result: on held-out episodes, a 2-layer MLP beats a linear model by 37 % at one step and 23 % over a 10-step open-loop rollout.
 
@@ -178,6 +178,22 @@ Slice 7's ensembles never flagged the friction change, but their prediction erro
 - `svla_so100_pickplace` episodes (same arm type, another calibration and task): 49/50 flagged (median residual 0.46 deg).
 - Limit: the test says "not the data the model knows", not why: calibration, task and operator all change at once here. 6 calibration episodes.
 
+## Slice 9: how much real data does the sim model save?
+
+`scripts/slice9_finetune.py`: the MuJoCo-twin MLP (slice 5c), then N real stacking episodes. (a) MLP from scratch on the N episodes, (b) the twin MLP fine-tuned on the same N (all weights, its normalisation kept). Both get 3,000 gradient steps. Test: the 12 real held-out episodes, 3 seeds. Numbers in `runs/slice9_finetune.json` (194 s, 2 threads).
+
+| real episodes N | 10-step RMSE from scratch (deg) | 10-step RMSE twin + fine-tune (deg) |
+|---|---|---|
+| 0 (twin only) | - | 0.790 ± 0.007 |
+| 2 | 6.784 ± 1.583 | 3.298 ± 0.927 |
+| 5 | 1.632 ± 0.292 | 1.313 ± 0.188 |
+| 10 | 1.105 ± 0.223 | 0.988 ± 0.114 |
+| 43 | 0.692 ± 0.011 | 0.631 ± 0.008 |
+
+- The twin model with no real data (0.790) beats a model trained from scratch on 10 real episodes (1.105).
+- Fine-tuning on 2, 5 or 10 episodes makes it worse than not fine-tuning: 3,000 steps on a few episodes overfit them. A smaller learning rate, fewer steps or freezing layers were not tried.
+- With all 43 training episodes fine-tuning is best: 0.631 vs 0.692 from scratch (9 % lower). From scratch on 43 episodes is below slice 5's 0.737 because it gets more gradient steps than slice 5's 30 epochs.
+
 ## Run
 
 Python 3.10+, CPU only.
@@ -195,12 +211,13 @@ python scripts/slice4.py        # about 5 min, writes runs/slice4_friction.json
 python scripts/slice7.py --epochs 30   # about 4 min, writes runs/slice7_dr_ensemble.json
 python scripts/slice8.py        # about 1.5 min, writes runs/slice8_residual_detector.json
 python scripts/slice8_real.py --stacking svla_so100_stacking.parquet --pickplace <pickplace parquet>
+python scripts/slice9_finetune.py --parquet svla_so100_stacking.parquet   # about 3 min
 python scripts/slice5.py --parquet svla_so100_stacking.parquet   # 15 s, needs the dataset file + pandas, pyarrow
 python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
 python scripts/slice5_twin.py --parquet svla_so100_stacking.parquet       # 19 s
 python scripts/slice6_export.py --parquet svla_so100_stacking.parquet   # writes runs/wm_real_mlp.onnx
 ORT_DIR=<onnxruntime 1.30.0> scripts/slice6_cpp.sh                      # C++ check, writes runs/slice6_cpp.json
-python -m pytest -q tests       # 24 passed
+python -m pytest -q tests       # 25 passed
 ```
 
 ## Next slices
@@ -213,6 +230,7 @@ python -m pytest -q tests       # 24 passed
 6. ~~ONNX export and a C++ inference check~~
 7. ~~ensemble members trained on different friction~~
 8. ~~shift detection from the prediction residual~~
+9. ~~sim pretraining vs real data size~~
 
 ## License
 

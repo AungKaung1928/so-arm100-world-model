@@ -226,3 +226,20 @@ def test_readme_slice8_real_matches_json():
               f"(median residual {np.median(d['pickplace_medians']):.2f} deg)"]:
         assert w in readme, w
     assert d["threshold"] == max(d["calibration_medians"])
+
+
+def test_readme_slice9_matches_json():
+    d = json.loads((ROOT / "runs/slice9_finetune.json").read_text())
+    readme = (ROOT / "README.md").read_text()
+    R = d["results"]
+    f = lambda v: f"{np.mean(v):.3f} ± {np.std(v):.3f}"
+    assert f"| 0 (twin only) | - | {f(R['twin_only']['k10'])} |" in readme
+    for n in ["2", "5", "10", "43"]:
+        w = f"| {n} | {f(R['scratch'][n]['k10'])} | {f(R['twin_finetuned'][n]['k10'])} |"
+        assert w in readme, w
+    k = lambda name, n: np.mean(R[name][n]["k10"])
+    t = np.mean(R["twin_only"]["k10"])
+    assert t < k("scratch", "10")  # twin with no real data beats scratch on 10
+    assert all(k("twin_finetuned", n) > t for n in ["2", "5", "10"])  # fine-tuning on few episodes hurts
+    assert k("twin_finetuned", "43") < k("scratch", "43")
+    assert f"({round(100 * (1 - k('twin_finetuned', '43') / k('scratch', '43')))} % lower)" in readme
