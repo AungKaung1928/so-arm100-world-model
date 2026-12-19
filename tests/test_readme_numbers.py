@@ -254,4 +254,6 @@ def test_readme_slice9_lr_matches_json():
     assert f"({k(d, '2'):.3f} / {k(d, '5'):.3f} / {k(d, '10'):.3f} for N = 2 / 5 / 10)" in readme
     assert f"at N = 43 it is worse ({k(d, '43'):.3f})" in readme
     assert all(k(d, n) < k(base, n) for n in ["2", "5", "10"]) and k(d, "43") > k(base, "43")
-    assert all(round(k(d, n), 3) >= round(t, 3) for n in ["2", "5", "10"])  # "never beats the twin alone"
+    assert all(k(d, n) > t for n in ["2", "5"])  # worse than the twin alone at N = 2, 5
+    sd = np.std(d["twin_finetuned"]["10"]["k10"])
+    assert abs(k(d, "10") - t) < sd and f"({k(d, '10'):.3f} vs {t:.3f}, inside the seed spread)" in readme

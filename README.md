@@ -191,7 +191,7 @@ Slice 7's ensembles never flagged the friction change, but their prediction erro
 | 43 | 0.692 ± 0.011 | 0.631 ± 0.008 |
 
 - The twin model with no real data (0.790) beats a model trained from scratch on 10 real episodes (1.105).
-- Fine-tuning on 2, 5 or 10 episodes makes it worse than not fine-tuning: 3,000 steps on a few episodes overfit them. With a 10x smaller fine-tune learning rate (1e-4, `--ft-lr 1e-4`, `runs/slice9_finetune_lr1e-4.json`) the damage shrinks (1.610 / 1.010 / 0.789 for N = 2 / 5 / 10) but never beats the twin alone, and at N = 43 it is worse (0.694). Fewer steps or freezing layers were not tried.
+- Fine-tuning on 2, 5 or 10 episodes makes it worse than not fine-tuning: 3,000 steps on a few episodes overfit them. With a 10x smaller fine-tune learning rate (1e-4, `--ft-lr 1e-4`, `runs/slice9_finetune_lr1e-4.json`) the damage shrinks (1.610 / 1.010 / 0.789 for N = 2 / 5 / 10) but only ties the twin alone at N = 10 (0.789 vs 0.790, inside the seed spread) and stays worse at N = 2 and 5, and at N = 43 it is worse (0.694). Fewer steps or freezing layers were not tried.
 - With all 43 training episodes fine-tuning is best: 0.631 vs 0.692 from scratch (9 % lower). From scratch on 43 episodes is below slice 5's 0.737 because it gets more gradient steps than slice 5's 30 epochs.
 
 ## Run
