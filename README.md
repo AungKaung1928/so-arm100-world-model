@@ -1,6 +1,6 @@
 # so-arm100-world-model
 
-A learned state-dynamics model for the [so-arm100-sim](https://github.com/AungKaung1928/so-arm100-sim) MuJoCo bench, CPU only. Slice 1 of a world-model track: learn s' = s + f(s, a), then use it for uncertainty and planning in later slices.
+A learned state-dynamics model for the [so-arm100-sim](https://github.com/AungKaung1928/so-arm100-sim) MuJoCo bench, CPU only. Learn s' = s + f(s, a), then test it: uncertainty (slice 2), planning (3), wrong physics (4, 7, 8), real SO-100 joints (5) and C++ inference (6).
 
 Slice 1 result: on held-out episodes, a 2-layer MLP beats a linear model by 37 % at one step and 23 % over a 10-step open-loop rollout.
 
@@ -124,6 +124,20 @@ Same scripts on `lerobot/svla_so100_pickplace` (19,581 transitions, 50 episodes)
 - Same pattern: the twin-trained MLP is 12 % above the real-trained one at 10 steps. At 1 step the real-trained linear model is slightly better than the MLP here (0.166 vs 0.173 deg); the MLP gain shows only over 10 steps.
 - Twin and real states differ by 0.49 deg RMSE, lower than on stacking, but the servo parameters were fitted on 10 of these episodes, so this number is partly in-sample.
 
+## Slice 6: the real-data model in C++ (ONNX Runtime)
+
+`scripts/slice6_export.py` retrains the slice-5 MLP (stacking, split seed 0) and exports it to `runs/wm_real_mlp.onnx` with normalisation and the residual folded in, float32: inputs s, a (SO-100 degrees), output s'. 70,662 parameters, 284 kB. `cpp/wm_infer.cpp` loads it with the ONNX Runtime 1.30.0 C++ API, runs 1,000 real test rows one per call on one pinned core, and exits 1 if any output differs from the PyTorch float64 prediction by 1e-3 deg or more (a corrupted reference row exits 1). Numbers in `runs/slice6_cpp.json` (`ORT_DIR=... scripts/slice6_cpp.sh`, 3 runs).
+
+| check | result |
+|---|---|
+| max abs difference C++ float32 vs PyTorch float64 | 7.63e-06 deg |
+| latency per call, p50 (3 runs) | 8.0-8.2 µs |
+| latency per call, p99 (3 runs) | 24.8-97.9 µs |
+
+- p99 moved 4x between runs: measured on a laptop (Intel(R) Core(TM) Ultra 5 225H) on battery with other jobs running. Only the p50 is stable.
+- A model this small costs microseconds, so a 30 Hz control loop could roll it out many steps per tick. Not measured on a Jetson.
+- Build note: the prebuilt ORT release here needs a newer libstdc++ than the system has; `cpp/CMakeLists.txt` takes `ORT_LIB` to link the same-version library from the pip wheel instead.
+
 ## Slice 7: members trained on different friction
 
 Slice 4's ensemble missed a friction shift because all members saw the same physics. Here ensemble B's five members each train on 40 episodes at their own friction factor (x0.5, x0.75, x1, x1.25, x1.5); ensemble A is five members on x1, as before. Test: 10 episodes (env seed 1) at x0.5, x1, x2, x4; x2 and x4 lie outside B's range. 30 epochs per member (60 in slices 2-4: run on battery, 2 threads). Numbers in `runs/slice7_dr_ensemble.json` (`python scripts/slice7.py --epochs 30`, 257 s).
@@ -155,20 +169,6 @@ Slice 7's ensembles never flagged the friction change, but their prediction erro
 - Decision speed: on the first 25 / 50 / 100 steps only (thresholds from the calibration episodes' same prefix: 5.31 / 5.57 / 4.82 mrad), x2 is flagged in 0 / 0 / 0 of 10 episodes and x4 in 5 / 5 / 7, with 0 false alarms. Early steps have about twice the nominal residual of the full episode, so x2 needs the whole episode.
 - Sequential test (CUSUM on residuals clipped at the nominal 90th percentile, drift = nominal median, threshold = largest value on any calibration episode): x4 flagged in 10/10 episodes after 94-132 steps (median 114, 5.7 s), x2 in 6/10 after 134-242 steps, 0 false alarms at x1. Faster than waiting for the episode for large shifts, weaker than the episode median for x2.
 - Limit: the episode-median test needs a whole episode (250 steps, 12.5 s at 20 Hz) per decision, 10 episodes per cell, one parameter, simulated arm.
-
-## Slice 6: the real-data model in C++ (ONNX Runtime)
-
-`scripts/slice6_export.py` retrains the slice-5 MLP (stacking, split seed 0) and exports it to `runs/wm_real_mlp.onnx` with normalisation and the residual folded in, float32: inputs s, a (SO-100 degrees), output s'. 70,662 parameters, 284 kB. `cpp/wm_infer.cpp` loads it with the ONNX Runtime 1.30.0 C++ API, runs 1,000 real test rows one per call on one pinned core, and exits 1 if any output differs from the PyTorch float64 prediction by 1e-3 deg or more (a corrupted reference row exits 1). Numbers in `runs/slice6_cpp.json` (`ORT_DIR=... scripts/slice6_cpp.sh`, 3 runs).
-
-| check | result |
-|---|---|
-| max abs difference C++ float32 vs PyTorch float64 | 7.63e-06 deg |
-| latency per call, p50 (3 runs) | 8.0-8.2 µs |
-| latency per call, p99 (3 runs) | 24.8-97.9 µs |
-
-- p99 moved 4x between runs: measured on a laptop (Intel(R) Core(TM) Ultra 5 225H) on battery with other jobs running. Only the p50 is stable.
-- A model this small costs microseconds, so a 30 Hz control loop could roll it out many steps per tick. Not measured on a Jetson.
-- Build note: the prebuilt ORT release here needs a newer libstdc++ than the system has; `cpp/CMakeLists.txt` takes `ORT_LIB` to link the same-version library from the pip wheel instead.
 
 ## Run
 
@@ -202,6 +202,8 @@ python -m pytest -q tests       # 23 passed
 4. ~~held-out physics (joint friction), error and disagreement under a wrong model~~
 5. ~~1-step joint error on public real SO-100 LeRobot episodes~~
 6. ~~ONNX export and a C++ inference check~~
+7. ~~ensemble members trained on different friction~~
+8. ~~shift detection from the prediction residual~~
 
 ## License
 
