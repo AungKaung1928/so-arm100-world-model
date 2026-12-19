@@ -243,3 +243,15 @@ def test_readme_slice9_matches_json():
     assert all(k("twin_finetuned", n) > t for n in ["2", "5", "10"])  # fine-tuning on few episodes hurts
     assert k("twin_finetuned", "43") < k("scratch", "43")
     assert f"({round(100 * (1 - k('twin_finetuned', '43') / k('scratch', '43')))} % lower)" in readme
+
+
+def test_readme_slice9_lr_matches_json():
+    d = json.loads((ROOT / "runs/slice9_finetune_lr1e-4.json").read_text())["results"]
+    base = json.loads((ROOT / "runs/slice9_finetune.json").read_text())["results"]
+    readme = (ROOT / "README.md").read_text()
+    k = lambda r, n: np.mean(r["twin_finetuned"][n]["k10"])
+    t = np.mean(base["twin_only"]["k10"])
+    assert f"({k(d, '2'):.3f} / {k(d, '5'):.3f} / {k(d, '10'):.3f} for N = 2 / 5 / 10)" in readme
+    assert f"at N = 43 it is worse ({k(d, '43'):.3f})" in readme
+    assert all(k(d, n) < k(base, n) for n in ["2", "5", "10"]) and k(d, "43") > k(base, "43")
+    assert all(round(k(d, n), 3) >= round(t, 3) for n in ["2", "5", "10"])  # "never beats the twin alone"

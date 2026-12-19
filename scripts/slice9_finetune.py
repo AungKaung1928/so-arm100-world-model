@@ -36,6 +36,8 @@ def main():
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--steps", type=int, default=3000, help="gradient steps per (a)/(b) fit")
     ap.add_argument("--pre-epochs", type=int, default=30)
+    ap.add_argument("--ft-lr", type=float, default=1e-3, help="fine-tune learning rate")
+    ap.add_argument("--out", default="runs/slice9_finetune.json")
     a = ap.parse_args()
     torch.set_num_threads(2)
     t0 = time.time()
@@ -52,7 +54,7 @@ def main():
             tr = subset(real, train_eps[:n])
             ep_n = math.ceil(a.steps / math.ceil(len(tr["S"]) / 256))
             for name, m in [("scratch", MLPModel(epochs=ep_n, seed=s).fit(tr["S"], tr["A"], tr["S1"])),
-                            ("twin_finetuned", finetune(pre, tr, ep_n, s))]:
+                            ("twin_finetuned", finetune(pre, tr, ep_n, s, lr=a.ft_lr))]:
                 r = res.setdefault(name, {}).setdefault(str(n), {"one_step": [], "k10": []})
                 r["one_step"].append(one_step_rmse(m, te, j=ARM)); r["k10"].append(k_step_rmse(m, te, 10, j=ARM))
             print(f"seed {s} N {n}: scratch k10 {res['scratch'][str(n)]['k10'][-1]:.3f} "
@@ -61,7 +63,7 @@ def main():
         r["one_step"].append(one_step_rmse(pre, te, j=ARM)); r["k10"].append(k_step_rmse(pre, te, 10, j=ARM))
     out = {"args": dict(vars(a), parquet=os.path.basename(a.parquet)), "unit": "deg, 5 arm joints, 30 fps",
            "results": res, "wall_s": round(time.time() - t0, 1)}
-    json.dump(out, open("runs/slice9_finetune.json", "w"), indent=1)
+    json.dump(out, open(a.out, "w"), indent=1)
     print(f"{out['wall_s']} s")
 
 
