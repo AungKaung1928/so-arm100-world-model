@@ -202,3 +202,8 @@ def test_readme_slice8_matches_json():
     assert R["x2"]["episode_alarms"] == R["x2"]["episodes"] == R["x4"]["episode_alarms"]
     steps = R["x1"]["windows"] // R["x1"]["episodes"] + d["args"]["W"] - 1
     assert f"a whole episode ({steps} steps, {steps / 20:g} s at 20 Hz)" in readme
+    pa = lambda f, T: R[f]["prefix_alarms"][T]
+    w = (f"x2 is flagged in {pa('x2', '25')} / {pa('x2', '50')} / {pa('x2', '100')} of 10 episodes and x4 in "
+         f"{pa('x4', '25')} / {pa('x4', '50')} / {pa('x4', '100')}, with {pa('x1', '100')} false alarms")
+    assert w in readme, w
+    assert all(d["threshold_prefix"][T] > 1.8 * d["threshold_episode"] for T in ("25", "50", "100"))  # "about twice"

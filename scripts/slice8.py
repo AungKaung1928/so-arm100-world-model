@@ -3,6 +3,7 @@ Score = mean over a W-step window of |predicted - measured| next joint positions
 Threshold = 95th percentile of the score on nominal calibration episodes (env seed 1).
 Alarm rate on fresh episodes (env seed 2) at friction x0.5 / x1 / x2 / x4; x1 = false-alarm rate.
 Second detector, per episode: median residual of the episode; alarm if above the largest calibration-episode median.
+Same on the first T = 25 / 50 / 100 steps only (threshold from the calibration episodes' first T steps): decision speed.
 Writes runs/slice8_residual_detector.json.  Usage: python scripts/slice8.py [--epochs 30]
 """
 import argparse, json, os, sys, time
@@ -17,9 +18,10 @@ def residuals(model, d):
     return np.linalg.norm(model.predict(d["S"], d["A"])[:, :6] - d["S1"][:, :6], axis=1)
 
 
-def episode_medians(model, d):
+def episode_medians(model, d, T=None):
+    """Median residual of each episode's first T steps (all steps if T is None)."""
     r = residuals(model, d)
-    return np.array([np.median(r[d["ep"] == e]) for e in np.unique(d["ep"])])
+    return np.array([np.median(r[d["ep"] == e][:T]) for e in np.unique(d["ep"])])
 
 
 def window_scores(model, d, W):
@@ -50,17 +52,20 @@ def main():
     cal = collect(a.task, a.episodes, seed=1)
     thr = float(np.percentile(window_scores(m, cal, a.W), a.q))
     thr_ep = float(episode_medians(m, cal).max())
+    prefixes = [25, 50, 100]
+    thr_T = {T: float(episode_medians(m, cal, T).max()) for T in prefixes}
     res = {}
     for f in [float(x) for x in a.test_friction.split(",")]:
         te = collect(a.task, a.episodes, seed=2, physics={"frictionloss": f})
         sc, em = window_scores(m, te, a.W), episode_medians(m, te)
         res[f"x{f:g}"] = {"alarm_rate": float((sc > thr).mean()), "score_median": float(np.median(sc)),
                           "windows": int(len(sc)), "episode_alarms": int((em > thr_ep).sum()),
-                          "episodes": int(len(em)), "episode_medians": em.tolist()}
+                          "episodes": int(len(em)), "episode_medians": em.tolist(),
+                          "prefix_alarms": {str(T): int((episode_medians(m, te, T) > thr_T[T]).sum()) for T in prefixes}}
         print(f"x{f:g}: alarm rate {res[f'x{f:g}']['alarm_rate']:.3f}, median score "
               f"{1e3*np.median(sc):.2f} mrad (threshold {1e3*thr:.2f}); episodes flagged "
               f"{int((em > thr_ep).sum())}/{len(em)} (threshold {1e3*thr_ep:.2f})", flush=True)
-    out = {"args": vars(a), "threshold": thr, "threshold_episode": thr_ep, "unit": "rad, joint positions", "results": res,
+    out = {"args": vars(a), "threshold": thr, "threshold_episode": thr_ep, "threshold_prefix": {str(T): v for T, v in thr_T.items()}, "unit": "rad, joint positions", "results": res,
            "wall_s": round(time.time() - t0, 1)}
     json.dump(out, open(a.out, "w"), indent=1)
     print(f"{out['wall_s']} s -> {a.out}")
