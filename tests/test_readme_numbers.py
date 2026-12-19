@@ -257,3 +257,16 @@ def test_readme_slice9_lr_matches_json():
     assert all(k(d, n) > t for n in ["2", "5"])  # worse than the twin alone at N = 2, 5
     sd = np.std(d["twin_finetuned"]["10"]["k10"])
     assert abs(k(d, "10") - t) < sd and f"({k(d, '10'):.3f} vs {t:.3f}, inside the seed spread)" in readme
+
+
+def test_readme_slice9_last_layer_matches_json():
+    d = json.loads((ROOT / "runs/slice9_finetune_last_layer.json").read_text())["results"]
+    base = json.loads((ROOT / "runs/slice9_finetune.json").read_text())["results"]
+    readme = (ROOT / "README.md").read_text()
+    k = lambda n: np.mean(d["twin_finetuned"][n]["k10"])
+    t = np.mean(base["twin_only"]["k10"])
+    sd = np.std(d["twin_finetuned"]["10"]["k10"])
+    assert (f"{k('2'):.3f} / {k('5'):.3f} / {k('10'):.3f} for N = 2 / 5 / 10, so still worse than the twin alone "
+            f"at 2 and 5 and level with it at 10 (± {sd:.3f} across seeds); {k('43'):.3f} at N = 43") in readme
+    assert k("2") > t and k("5") > t and abs(k("10") - t) < sd
+    assert k("43") > np.mean(base["twin_finetuned"]["43"]["k10"])
