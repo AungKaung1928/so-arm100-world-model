@@ -169,3 +169,19 @@ def test_readme_slice6_matches_json():
               f"| {min(p50):.1f}-{max(p50):.1f} µs |", f"| {min(p99):.1f}-{max(p99):.1f} µs |",
               f"p99 moved {round(max(p99) / min(p99))}x between runs"]:
         assert w in readme, w
+
+
+def test_readme_slice7_matches_json():
+    d = json.loads((ROOT / "runs/slice7_dr_ensemble.json").read_text())
+    readme = (ROOT / "README.md").read_text()
+    A, B = d["results"]["A_nominal"], d["results"]["B_friction_members"]
+    m = lambda v: f"{1e3 * v:.2f}"
+    for f in ["x0.5", "x1", "x2", "x4"]:
+        a, b = A[f], B[f]
+        w = (f"| {f} | {m(a['one_step'])} / {m(b['one_step'])} | {m(a['err_median'])} / {m(b['err_median'])} "
+             f"| {m(a['dis_median'])} / {m(b['dis_median'])} | {a['spearman']:.2f} / {b['spearman']:.2f} |")
+        assert w in readme, w
+    # the claim: B's disagreement stays flat (within 10 %) while its error grows > 2x
+    assert abs(B["x4"]["dis_median"] / B["x1"]["dis_median"] - 1) < 0.1
+    assert B["x4"]["err_median"] / B["x1"]["err_median"] > 2
+    assert f"{B['x4']['err_median'] / B['x1']['err_median']:.1f}x its x1 value" in readme

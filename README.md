@@ -63,7 +63,7 @@ Models trained on nominal physics (as above), tested on 10 episodes (env seed 1)
 - Closed loop is unchanged at all three settings: MPC replans from the measured state every step, and the reach goal tolerates the extra error.
 - The x1 row repeats slice 3's settings: 58/60 here vs 59/60 there for the ensemble MPC. The one-episode difference was not traced.
 
-Limit: one physics parameter, one goal, simulated arm. Next step for the uncertainty question: members trained on randomised friction, or a disagreement signal from the residual between predicted and measured state.
+Limit: one physics parameter, one goal, simulated arm. Members trained on different friction: slice 7 (they do not flag it either). Open: a signal from the residual between predicted and measured state.
 
 ## Slice 5: the same models on real SO-100 joints
 
@@ -124,6 +124,21 @@ Same scripts on `lerobot/svla_so100_pickplace` (19,581 transitions, 50 episodes)
 - Same pattern: the twin-trained MLP is 12 % above the real-trained one at 10 steps. At 1 step the real-trained linear model is slightly better than the MLP here (0.166 vs 0.173 deg); the MLP gain shows only over 10 steps.
 - Twin and real states differ by 0.49 deg RMSE, lower than on stacking, but the servo parameters were fitted on 10 of these episodes, so this number is partly in-sample.
 
+## Slice 7: members trained on different friction
+
+Slice 4's ensemble missed a friction shift because all members saw the same physics. Here ensemble B's five members each train on 40 episodes at their own friction factor (x0.5, x0.75, x1, x1.25, x1.5); ensemble A is five members on x1, as before. Test: 10 episodes (env seed 1) at x0.5, x1, x2, x4; x2 and x4 lie outside B's range. 30 epochs per member (60 in slices 2-4: run on battery, 2 threads). Numbers in `runs/slice7_dr_ensemble.json` (`python scripts/slice7.py --epochs 30`, 257 s).
+
+| friction | 1-step RMSE A / B (mrad) | median error A / B (mrad) | median disagreement A / B (mrad) | Spearman disagreement vs error A / B |
+|---|---|---|---|---|
+| x0.5 | 1.97 / 1.94 | 1.97 / 1.88 | 1.05 / 1.23 | 0.62 / 0.60 |
+| x1 | 1.81 / 1.79 | 1.91 / 1.83 | 1.03 / 1.22 | 0.59 / 0.53 |
+| x2 | 1.93 / 1.91 | 2.82 / 2.78 | 0.97 / 1.17 | 0.34 / 0.29 |
+| x4 | 2.64 / 2.63 | 5.22 / 5.19 | 1.02 / 1.20 | 0.02 / 0.05 |
+
+- B's disagreement is higher everywhere (1.22 vs 1.03 mrad at x1) but does not rise with the shift: at x4 the median error is 2.8x its x1 value while the disagreement stays at 1.20. Friction-diverse members do not detect a friction shift either.
+- At x4 disagreement no longer ranks error at all (Spearman 0.02 / 0.05).
+- Likely reason, not measured here: disagreement is a function of (state, action) only, so it can flag a shift only if the visited states move, and the members' spread looks the same at every test friction. The prediction residual (predicted vs measured next state) does rise with the shift (the median error column). Using it as an online detector is not built yet.
+
 ## Slice 6: the real-data model in C++ (ONNX Runtime)
 
 `scripts/slice6_export.py` retrains the slice-5 MLP (stacking, split seed 0) and exports it to `runs/wm_real_mlp.onnx` with normalisation and the residual folded in, float32: inputs s, a (SO-100 degrees), output s'. 70,662 parameters, 284 kB. `cpp/wm_infer.cpp` loads it with the ONNX Runtime 1.30.0 C++ API, runs 1,000 real test rows one per call on one pinned core, and exits 1 if any output differs from the PyTorch float64 prediction by 1e-3 deg or more (a corrupted reference row exits 1). Numbers in `runs/slice6_cpp.json` (`ORT_DIR=... scripts/slice6_cpp.sh`, 3 runs).
@@ -152,12 +167,13 @@ python scripts/slice2.py        # about 1.5 min, writes runs/slice2_ensemble.jso
 python scripts/plot_slice2.py   # writes docs/slice2_disagreement.png
 python scripts/slice3.py        # about 2 min, writes runs/slice3_mpc.json
 python scripts/slice4.py        # about 5 min, writes runs/slice4_friction.json
+python scripts/slice7.py --epochs 30   # about 4 min, writes runs/slice7_dr_ensemble.json
 python scripts/slice5.py --parquet svla_so100_stacking.parquet   # 15 s, needs the dataset file + pandas, pyarrow
 python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
 python scripts/slice5_twin.py --parquet svla_so100_stacking.parquet       # 19 s
 python scripts/slice6_export.py --parquet svla_so100_stacking.parquet   # writes runs/wm_real_mlp.onnx
 ORT_DIR=<onnxruntime 1.30.0> scripts/slice6_cpp.sh                      # C++ check, writes runs/slice6_cpp.json
-python -m pytest -q tests       # 21 passed
+python -m pytest -q tests       # 22 passed
 ```
 
 ## Next slices
