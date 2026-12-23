@@ -217,12 +217,12 @@ python scripts/slice7.py --epochs 30   # about 4 min, writes runs/slice7_dr_ense
 python scripts/slice8.py        # about 1.5 min, writes runs/slice8_residual_detector.json
 python scripts/slice8_real.py --stacking svla_so100_stacking.parquet --pickplace <pickplace parquet>
 python scripts/slice9_finetune.py --parquet svla_so100_stacking.parquet   # about 3 min
-python scripts/slice5.py --parquet svla_so100_stacking.parquet   # 15 s, needs the dataset file + pandas, pyarrow
+python scripts/slice5.py --parquet svla_so100_stacking.parquet   # 15 s, needs the dataset file
 python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
 python scripts/slice5_twin.py --parquet svla_so100_stacking.parquet       # 19 s
 python scripts/slice6_export.py --parquet svla_so100_stacking.parquet   # writes runs/wm_real_mlp.onnx
 ORT_DIR=<onnxruntime 1.30.0> scripts/slice6_cpp.sh                      # C++ check, writes runs/slice6_cpp.json
-python -m pytest -q tests       # 32 passed (1 of them skips without onnxruntime)
+python -m pytest -q tests       # 32 passed
 ```
 
 ## Next slices

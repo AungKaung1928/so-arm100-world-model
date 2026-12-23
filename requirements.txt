@@ -4,3 +4,6 @@ torch>=2.2
 numpy>=1.26
 pytest>=8
 matplotlib>=3.8
+pandas>=2          # slices 5, 6, 8 (real) and 9 read the dataset files
+pyarrow>=15
+onnxruntime>=1.18  # slice 6 and its test
