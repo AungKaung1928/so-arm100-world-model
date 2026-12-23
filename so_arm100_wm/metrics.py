@@ -15,7 +15,7 @@ def k_step_rmse(model, d, k=10, j=6):
         S, A, S1 = d["S"][idx], d["A"][idx], d["S1"][idx]
         starts = np.arange(0, len(idx) - k + 1)
         s = S[starts]
-        for j in range(k):
-            s = model.predict(s, A[starts + j])
+        for i in range(k):
+            s = model.predict(s, A[starts + i])
         errs.append((s[:, :j] - S1[starts + k - 1, :j]) ** 2)
     return float(np.sqrt(np.concatenate(errs).mean()))

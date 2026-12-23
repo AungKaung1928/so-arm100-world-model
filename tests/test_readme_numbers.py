@@ -41,6 +41,7 @@ def test_readme_slice1_matches_json():
         assert row in readme, row
     gain = lambda k: 100 * (1 - np.mean(r["mlp"][k]) / np.mean(r["linear"][k]))
     assert f"by {gain('one_step'):.0f} % at one step and {gain('k10'):.0f} % over a 10-step" in readme
+    assert f"MLP 1-step 1.84 before, {m(r['mlp']['one_step'])} now" in readme
 
 
 def _ee(rows_per_seed):
@@ -87,9 +88,13 @@ def test_readme_slice5_matches_json():
         w = f"| {label} | {f(r[name]['one_step'])} | {f(r[name]['k10'])} |"
         assert w in readme, w
     assert f"{d['rows']:,} transitions in {d['episodes']} episodes" in readme
-    gain = lambda k: round(100 * (1 - np.mean(r["mlp"][k]) / np.mean(r["linear"][k])))
-    assert f"10-step error is {gain('k10')} % below linear" in readme
-    assert f"1-step gain is small ({gain('one_step')} %)" in readme
+    lin, mlp = r["linear"], r["mlp"]
+    ratio = lambda k: np.mean(mlp[k]) / np.mean(lin[k])
+    assert ratio("one_step") < 1 < ratio("k10")  # the MLP wins at 1 step, not at 10
+    assert (f"{100 * (1 - ratio('one_step')):.0f} % below linear at 1 step, but {100 * (ratio('k10') - 1):.0f} % above it "
+            f"at 10 steps ({np.mean(mlp['k10']):.3f} vs {np.mean(lin['k10']):.3f} deg)") in readme
+    wins = int((np.array(lin["k10"]) < mlp["k10"]).sum())
+    assert 0 < wins < len(lin["k10"]) and f"Linear is lower in {wins} of {len(lin['k10'])} seeds" in readme
     # each split holds test_eps distinct episodes
     assert all(len(set(t)) == d["args"]["test_eps"] for t in d["test_episodes"])
 
@@ -110,6 +115,8 @@ def test_readme_slice5_transfer_matches_json():
     assert f"{round(100 * (1 - k('sim linear') / k('zero')))} % below no motion" in readme
     assert f"still {round(k('sim linear') / k('real linear'))}x the real-trained" in readme
     assert f"{100 * d['real_action_clipped_frac']:.1f} % of real action entries" in readme
+    assert (np.array(r["real MLP"]["k10"]) < r["real linear"]["k10"]).all()
+    assert f"the MLP is {100 * (1 - k('real MLP') / k('real linear')):.0f} % below linear at 10 steps in all 3 seeds" in readme
 
 
 def test_readme_slice5_coverage_matches_json():
@@ -155,6 +162,13 @@ def test_readme_slice5_pickplace_matches_json():
     assert t["offset_deg"] == [-17.622, -39.892, 36.525, -54.88, -89.912]
     lin, mlp = np.mean(R["linear"]["one_step"]), np.mean(R["mlp"]["one_step"])
     assert lin < mlp and f"slightly better than the MLP here ({lin:.3f} vs {mlp:.3f} deg)" in readme
+    lin, mlp = R["linear"]["k10"], R["mlp"]["k10"]
+    assert (np.array(lin) < mlp).all() and "in all 3 seeds" in readme
+    assert (f"at 10 steps the MLP is {100 * (np.mean(mlp) / np.mean(lin) - 1):.0f} % above it "
+            f"({np.mean(mlp):.3f} vs {np.mean(lin):.3f} deg)") in readme
+    assert (np.array(T["twin linear"]["k10"]) < T["twin MLP"]["k10"]).all()  # "rank the same way"
+    stack = [json.loads((ROOT / f"runs/{f}.json").read_text())["results"] for f in ("slice5_twin", "slice5_real")]
+    assert inc > 100 * (np.mean(stack[0]["twin MLP"]["k10"]) / np.mean(stack[1]["mlp"]["k10"]) - 1)  # "a larger gap"
 
 
 def test_readme_slice6_matches_json():
@@ -243,6 +257,11 @@ def test_readme_slice9_matches_json():
     assert all(k("twin_finetuned", n) > t for n in ["2", "5", "10"])  # fine-tuning on few episodes hurts
     assert k("twin_finetuned", "43") < k("scratch", "43")
     assert f"({round(100 * (1 - k('twin_finetuned', '43') / k('scratch', '43')))} % lower)" in readme
+    lin = json.loads((ROOT / "runs/slice5_real.json").read_text())["results"]["linear"]["k10"]  # same splits
+    ft = R["twin_finetuned"]["43"]["k10"]
+    assert k("scratch", "43") > np.mean(lin)
+    assert (f"on the same 43 episodes ({np.mean(lin):.3f}), the MLP from scratch is worse and the fine-tuned one is "
+            f"{100 * (1 - np.mean(ft) / np.mean(lin)):.0f} % better, in {(np.array(ft) < lin).sum()} of 3 seeds") in readme
 
 
 def test_readme_slice9_lr_matches_json():
