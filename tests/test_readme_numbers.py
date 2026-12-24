@@ -345,6 +345,8 @@ def test_readme_finding_sentences_match_json():
              f"episodes ({k('scratch', '10'):.3f})",
              f"fine-tuning is best: {k('twin_finetuned', '43'):.3f} vs {k('scratch', '43'):.3f} from scratch",
              f"is below slice 5's {mlp5:.3f}"]
+    offsets = load("slice5_twin_pickplace")["offset_deg"]
+    want.append("(`--offsets " + " ".join(f"{v:g}" for v in offsets) + "`")
     assert k("scratch", "43") < mlp5
     for w in want:
         assert w in readme, w
