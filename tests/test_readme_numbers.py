@@ -302,3 +302,49 @@ def test_readme_slice9_300_steps_matches_json():
         sd = lambda n: np.std(r[n]["k10"])
         # "none beats the twin alone": no variant is better by more than its seed spread
         assert all(np.mean(r[n]["k10"]) > t - sd(n) for n in ["2", "5", "10"]), f
+
+
+def test_readme_finding_sentences_match_json():
+    """The sentences under the tables repeat table numbers in their own words: tie those to the run files too."""
+    load = lambda name: json.loads((ROOT / f"runs/{name}.json").read_text())
+    readme = (ROOT / "README.md").read_text()
+    m = lambda v: f"{1e3 * v:.2f}"
+    want = []
+
+    s1, s2 = load("slice1"), load("slice2_ensemble")
+    want += [f"the rerun in `runs/slice1.json` took {s1['wall_s']:.0f} s",
+             f"`python scripts/slice2.py`, {s2['wall_s']:.0f} s, {s2['torch_threads']} threads"]
+
+    s3 = load("slice3_mpc")["results"]
+    ok = lambda runs: f"{int((_ee(runs) < 20).sum())}/{_ee(runs).size}"
+    ms = lambda runs: np.mean([r["ms_per_step"] for run in runs for r in run])
+    want.append(f"({ok(s3['mpc_ens'])} vs {ok(s3['mpc_linear'])}, n = {_ee(s3['mpc_ens']).size} each), "
+                f"at {ms(s3['mpc_ens']) / ms(s3['mpc_linear']):.0f}x the planning time")
+
+    s4 = load("slice4_friction")["results"]
+    x1, x2, ood = s4["x1"], s4["x2"], s2["ood"]
+    tasks = sorted(ood[t]["dis_median"] for t in ("push:red", "reach:red"))
+    want += [f"by {100 * (x2['err_median'] / x1['err_median'] - 1):.0f} % ({m(x1['err_median'])} to {m(x2['err_median'])} mrad)",
+             f"does not rise ({m(x1['dis_median'])} to {m(x2['dis_median'])})",
+             f"unlike the unseen tasks in slice 2 ({m(tasks[0])}-{m(tasks[1])})",
+             f"{ok(x1['mpc_ens'])} here vs {ok(s3['mpc_ens'])} there for the ensemble MPC"]
+
+    s7 = load("slice7_dr_ensemble")["results"]
+    A, B = s7["A_nominal"], s7["B_friction_members"]
+    want += [f"({m(B['x1']['dis_median'])} vs {m(A['x1']['dis_median'])} mrad at x1)",
+             f"while the disagreement stays at {m(B['x4']['dis_median'])}",
+             f"(Spearman {A['x4']['spearman']:.2f} / {B['x4']['spearman']:.2f})"]
+
+    p = load("slice8_residual_detector")["threshold_prefix"]
+    want.append(f"same prefix: {m(p['25'])} / {m(p['50'])} / {m(p['100'])} mrad)")
+
+    s9 = load("slice9_finetune")["results"]
+    k = lambda name, n: np.mean(s9[name][n]["k10"])
+    mlp5 = np.mean(load("slice5_real")["results"]["mlp"]["k10"])
+    want += [f"with no real data ({np.mean(s9['twin_only']['k10']):.3f}) beats a model trained from scratch on 10 real "
+             f"episodes ({k('scratch', '10'):.3f})",
+             f"fine-tuning is best: {k('twin_finetuned', '43'):.3f} vs {k('scratch', '43'):.3f} from scratch",
+             f"is below slice 5's {mlp5:.3f}"]
+    assert k("scratch", "43") < mlp5
+    for w in want:
+        assert w in readme, w

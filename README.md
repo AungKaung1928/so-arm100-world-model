@@ -46,7 +46,7 @@ Goal: the scripted expert's first waypoint (pregrasp over the red cube) as a joi
 | CEM-MPC, 5-MLP ensemble | 59/60 | 3.8 mm | 26.5 mm | 20.7 ms/step |
 | CEM-MPC, linear model | 57/60 | 3.4 mm | 21.5 mm | 0.8 ms/step |
 
-- The planner works on both models, but the learned ensemble gives no clear gain over the linear model here (59/60 vs 57/60, n = 60 each), at 26x the planning time.
+- The planner works on both models, but the learned ensemble gives no clear gain over the linear model here (59/60 vs 57/60, n = 60 each), at 27x the planning time. (Correction, 2026-12-24: this said 26x, the ratio of the two rounded table values; the unrounded times in `runs/slice3_mpc.json` give 26.8.)
 - The scripted slew is better than both. This goal is a free-space reach without contact, where the dynamics are close to linear.
 
 Limit: one goal type, no contact, no cube in the state. Timing on a laptop CPU, 4 torch threads, no other job running.
@@ -222,7 +222,7 @@ python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
 python scripts/slice5_twin.py --parquet svla_so100_stacking.parquet       # 19 s
 python scripts/slice6_export.py --parquet svla_so100_stacking.parquet   # writes runs/wm_real_mlp.onnx
 ORT_DIR=<onnxruntime 1.30.0> scripts/slice6_cpp.sh                      # C++ check, writes runs/slice6_cpp.json
-python -m pytest -q tests       # 32 passed
+python -m pytest -q tests       # 33 passed
 ```
 
 ## Next slices
