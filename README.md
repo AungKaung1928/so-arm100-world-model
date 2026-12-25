@@ -227,9 +227,26 @@ In slice 5 the MLP beats linear at one step and loses over a 10-step rollout on 
 - The missing velocity is not the cause. Previous positions lower the 1-step error of every model, but at 10 steps they make 5 of the 6 cases worse; the one gain (linear on pick-place) is inside the seed spread. Stacking: linear 0.189 to 0.114 deg at 1 step, 0.646 to 0.731 at 10 steps; rollout MLP 0.578 to 0.598 at 10 steps. Pick-place: linear 0.166 to 0.132 deg at 1 step, 0.416 to 0.403 at 10 steps; rollout MLP 0.402 to 0.459 at 10 steps.
 - Cost: every training step runs the network 10 times.
 
+### Longer rollouts
+
+The same models (10-step loss, positions-only state) scored over 30 and 60 steps, 1 and 2 s at 30 fps (`--eval-k 10 30 60`, `runs/slice10_horizon.json`, `runs/slice10_horizon_pickplace.json`; the 10-step column repeats the tables above). Mean of 3 seeds, deg:
+
+| dataset | model | 10-step | 30-step | 60-step |
+|---|---|---|---|---|
+| stacking | linear | 0.646 | 0.724 | 0.742 |
+| stacking | MLP, 1-step loss (slice 5) | 0.710 | 1.102 | 1.369 |
+| stacking | MLP, 10-step rollout loss | 0.578 | 0.657 | 0.675 |
+| pick-place | linear | 0.416 | 0.446 | 0.457 |
+| pick-place | MLP, 1-step loss (slice 5) | 0.539 | 0.719 | 0.800 |
+| pick-place | MLP, 10-step rollout loss | 0.402 | 0.429 | 0.440 |
+
+- The gain holds past the rollout length of the loss: stacking: 9 % below linear at 60 steps (3 of 3 seeds), 1-step-loss MLP at 1.8x linear; pick-place: 4 % below linear at 60 steps (3 of 3 seeds), 1-step-loss MLP at 1.7x linear.
+- The 1-step-loss MLP keeps drifting, while the linear and the rollout-loss model flatten after 30 steps.
+- With the previous positions in the state the rollout-loss MLP falls behind linear at 30 and 60 steps on both datasets (numbers in the run files).
+
 Where it ran: a Kaggle CPU notebook (`scripts/kaggle_slice10.py`, Intel Xeon 2.20 GHz, 4 threads, torch 2.11.0, no GPU), because one dataset takes an estimated 28 CPU-minutes on the laptop (4.6 s per rollout epoch measured there). The script checks the SHA-256 of both dataset files against the files the other slices used.
 
-Limit: the rollout length of the loss equals the length of the test (10 steps), so longer horizons are not tested. 3 seeds, two datasets of one arm type. The rows are slice 5's minus the first row of each episode (it has no previous row), so the linear and 1-step-loss numbers differ from slice 5's in the third decimal.
+Limit: one rollout length of the loss (10 steps); other lengths are not trained. 3 seeds, two datasets of one arm type. The rows are slice 5's minus the first row of each episode (it has no previous row), so the linear and 1-step-loss numbers differ from slice 5's in the third decimal.
 
 ## Run
 
@@ -240,7 +257,7 @@ git clone https://github.com/AungKaung1928/so-arm100-world-model
 cd so-arm100-world-model
 python3 -m venv .venv && . .venv/bin/activate                                       # first time only
 pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt   # first time only
-python -m pytest -q tests       # 37 passed; run it before the scripts below
+python -m pytest -q tests       # 38 passed; run it before the scripts below
 python scripts/slice1.py        # about 1 min, writes runs/slice1.json
 python scripts/slice2.py        # about 1.5 min, writes runs/slice2_ensemble.json
 python scripts/plot_slice2.py   # writes docs/slice2_disagreement.png
@@ -250,7 +267,7 @@ python scripts/slice7.py --epochs 30   # about 4 min, writes runs/slice7_dr_ense
 python scripts/slice8.py        # about 1.5 min, writes runs/slice8_residual_detector.json
 python scripts/slice8_real.py --stacking svla_so100_stacking.parquet --pickplace <pickplace parquet>
 python scripts/slice9_finetune.py --parquet svla_so100_stacking.parquet   # about 3 min
-python scripts/slice10_rollout.py --parquet svla_so100_stacking.parquet   # an estimated 28 CPU-minutes; ran on Kaggle (scripts/kaggle_slice10.py)
+python scripts/slice10_rollout.py --parquet svla_so100_stacking.parquet --eval-k 10 30 60 --out runs/slice10_horizon.json   # an estimated 28 CPU-minutes; ran on Kaggle (scripts/kaggle_slice10.py)
 python scripts/slice5.py --parquet svla_so100_stacking.parquet   # 15 s, needs the dataset file
 python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
 python scripts/slice5_twin.py --parquet svla_so100_stacking.parquet       # 19 s

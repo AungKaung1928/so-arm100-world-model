@@ -56,3 +56,24 @@ def test_readme_slice10_matches_json():
         assert all(np.mean(r[f"{m} q+prev"]["one_step"]) < np.mean(r[f"{m} q"]["one_step"])
                    for m in ("linear", "mlp 1-step loss", "mlp rollout loss"))
     assert worse == 5 and "they make 5 of the 6 cases worse" in readme
+
+
+def test_readme_slice10_horizon_matches_json():
+    import pathlib
+    from slice10_text import horizon_lines
+    root = pathlib.Path(__file__).resolve().parents[1]
+    readme = (root / "README.md").read_text()
+    for line in horizon_lines(root):
+        assert line in readme, line
+    for f in ("slice10_rollout", "slice10_rollout_pickplace"):
+        old = json.loads((root / "runs" / f"{f}.json").read_text())["results"]
+        new = json.loads((root / "runs" / f"{f.replace('rollout', 'horizon')}.json").read_text())
+        assert new["args"]["eval_k"] == [10, 30, 60] and new["args"]["k"] == 10
+        r = new["results"]
+        for n in old:                                   # the rerun repeats the first run's numbers
+            np.testing.assert_allclose(r[n]["k10"], old[n]["k10"], rtol=1e-9)
+        for k in ("k30", "k60"):                        # the three bullets
+            assert np.mean(r["mlp rollout loss q"][k]) < np.mean(r["linear q"][k]) < np.mean(r["mlp 1-step loss q"][k])
+            assert np.mean(r["mlp rollout loss q+prev"][k]) > np.mean(r["linear q+prev"][k])
+        grow = lambda n: np.mean(r[n]["k60"]) / np.mean(r[n]["k30"])
+        assert grow("linear q") < 1.05 and grow("mlp rollout loss q") < 1.05 < grow("mlp 1-step loss q")

@@ -24,3 +24,17 @@ def lines(root):
                    f"{m('mlp rollout loss q+prev', 'k10'):.3f} at 10 steps")
         out.append(f"{d['rows']:,} rows, {d['wall_s']:.0f} s")
     return out
+
+
+def horizon_lines(root):
+    """Rows of the longer-rollout table (positions-only state) and the per-dataset finding."""
+    out = []
+    for f, name in (("slice10_horizon.json", "stacking"), ("slice10_horizon_pickplace.json", "pick-place")):
+        r = json.loads((pathlib.Path(root) / "runs" / f).read_text())["results"]
+        m = lambda n, k: float(np.mean(r[n + " q"][k]))
+        for key, label in NAMES:
+            out.append(f"| {name} | {label} | " + " | ".join(f"{m(key, k):.3f}" for k in ("k10", "k30", "k60")) + " |")
+        wins = sum(a < b for a, b in zip(r["mlp rollout loss q"]["k60"], r["linear q"]["k60"]))
+        out.append(f"{name}: {100 * (1 - m('mlp rollout loss', 'k60') / m('linear', 'k60')):.0f} % below linear at 60 steps "
+                   f"({wins} of 3 seeds), 1-step-loss MLP at {m('mlp 1-step loss', 'k60') / m('linear', 'k60'):.1f}x linear")
+    return out
