@@ -1,6 +1,6 @@
 """Slice 10 pieces: rollout starts stay inside an episode, the history state is the previous row, and the
 rollout-loss MLP learns a toy system."""
-import os, sys
+import json, os, sys
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 from so_arm100_wm.metrics import k_step_rmse
@@ -35,3 +35,17 @@ def test_rollout_mlp_learns_a_toy_system():
     d = {"S": S, "A": A, "S1": S1, "ep": ep}
     m = RolloutMLP(horizon=5, hidden=32, epochs=60, batch=32, seed=0).fit(S, A, S1, ep)
     assert k_step_rmse(m, d, 5, j=2) < 0.2 * k_step_rmse(ZeroModel(), d, 5, j=2)
+
+
+def test_readme_slice10_matches_json():
+    import pathlib
+    from slice10_text import lines
+    root = pathlib.Path(__file__).resolve().parents[1]
+    readme = (root / "README.md").read_text()
+    for line in lines(root):
+        assert line in readme, line
+    script = (root / "scripts/kaggle_slice10.py").read_text()
+    for f in ("slice10_rollout.json", "slice10_rollout_pickplace.json"):
+        d = json.loads((root / "runs" / f).read_text())
+        assert d["args"]["seeds"] == 3 and d["args"]["epochs"] == 30 and d["args"]["k"] == 10
+        assert d["args"]["threads"] == 4 and f in script

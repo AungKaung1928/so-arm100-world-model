@@ -1,6 +1,6 @@
 # so-arm100-world-model
 
-A learned state-dynamics model for the [so-arm100-sim](https://github.com/AungKaung1928/so-arm100-sim) MuJoCo bench, CPU only. Learn s' = s + f(s, a), then test it: uncertainty (slice 2), planning (3), wrong physics (4, 7, 8), real SO-100 joints (5, 9) and C++ inference (6).
+A learned state-dynamics model for the [so-arm100-sim](https://github.com/AungKaung1928/so-arm100-sim) MuJoCo bench, CPU only. Learn s' = s + f(s, a), then test it: uncertainty (slice 2), planning (3), wrong physics (4, 7, 8), real SO-100 joints (5, 9, 10) and C++ inference (6).
 
 Slice 1 result: on held-out episodes, a 2-layer MLP beats a linear model by 38 % at one step and 26 % over a 10-step open-loop rollout.
 
@@ -199,6 +199,38 @@ Slice 7's ensembles never flagged the friction change, but their prediction erro
 - With all 43 training episodes fine-tuning is best: 0.613 vs 0.673 from scratch (9 % lower). From scratch on 43 episodes is below slice 5's 0.700 because it gets more gradient steps than slice 5's 30 epochs.
 - Compared with slice 5's linear model on the same 43 episodes (0.647), the MLP from scratch is worse and the fine-tuned one is 5 % better, in 2 of 3 seeds.
 
+## Slice 10: why the MLP loses over 10 steps on real joints
+
+In slice 5 the MLP beats linear at one step and loses over a 10-step rollout on real data. Two possible causes, tested 2 x 2 on slice 5's episode splits (`scripts/slice10_rollout.py`, 3 seeds, 30 epochs, error on the 5 arm joints):
+
+- the state has joint positions only (no velocity): add the previous positions to the state ("+ previous");
+- the MLP is trained on one step and then fed its own predictions: train it on its own 10-step rollout (`RolloutMLP`).
+
+`lerobot/svla_so100_stacking` (22,845 rows, 726 s; `runs/slice10_rollout.json`):
+
+| model | 1-step RMSE (deg) | 10-step RMSE (deg) | 1-step, + previous | 10-step, + previous |
+|---|---|---|---|---|
+| linear | 0.189 ± 0.011 | 0.646 ± 0.019 | 0.114 ± 0.003 | 0.731 ± 0.021 |
+| MLP, 1-step loss (slice 5) | 0.171 ± 0.006 | 0.710 ± 0.029 | 0.150 ± 0.005 | 0.761 ± 0.020 |
+| MLP, 10-step rollout loss | 0.171 ± 0.007 | 0.578 ± 0.013 | 0.150 ± 0.006 | 0.598 ± 0.011 |
+
+`lerobot/svla_so100_pickplace` (19,531 rows, 610 s; `runs/slice10_rollout_pickplace.json`):
+
+| model | 1-step RMSE (deg) | 10-step RMSE (deg) | 1-step, + previous | 10-step, + previous |
+|---|---|---|---|---|
+| linear | 0.166 ± 0.002 | 0.416 ± 0.010 | 0.132 ± 0.001 | 0.403 ± 0.013 |
+| MLP, 1-step loss (slice 5) | 0.171 ± 0.004 | 0.539 ± 0.027 | 0.154 ± 0.003 | 0.657 ± 0.025 |
+| MLP, 10-step rollout loss | 0.166 ± 0.003 | 0.402 ± 0.013 | 0.149 ± 0.002 | 0.459 ± 0.013 |
+
+- The loss is the cause. Trained on its own rollout, the MLP's 10-step error is 19 % below the 1-step-loss MLP and 11 % below linear (0.578 vs 0.710 and 0.646 deg, below linear in 3 of 3 seeds) on stacking, and 25 % below the 1-step-loss MLP and 3 % below linear (0.402 vs 0.539 and 0.416 deg, below linear in 3 of 3 seeds) on pick-place. Its 1-step error does not get worse.
+- On pick-place the gain over linear is the size of the seed spread, so there the rollout MLP ties the linear model; on stacking it is clearly lower.
+- The missing velocity is not the cause. Previous positions lower the 1-step error of every model but not the 10-step error. Stacking: linear 0.189 to 0.114 deg at 1 step, 0.646 to 0.731 at 10 steps; rollout MLP 0.578 to 0.598 at 10 steps. Pick-place: linear 0.166 to 0.132 deg at 1 step, 0.416 to 0.403 at 10 steps; rollout MLP 0.402 to 0.459 at 10 steps.
+- Cost: every training step runs the network 10 times.
+
+Where it ran: a Kaggle CPU notebook (`scripts/kaggle_slice10.py`, Intel Xeon 2.20 GHz, 4 threads, torch 2.11.0, no GPU), because one dataset takes an estimated 28 CPU-minutes on the laptop (4.6 s per rollout epoch measured there). The script checks the SHA-256 of both dataset files against the files the other slices used.
+
+Limit: the rollout length of the loss equals the length of the test (10 steps), so longer horizons are not tested. 3 seeds, two datasets of one arm type. The rows are slice 5's minus the first row of each episode (it has no previous row), so the linear and 1-step-loss numbers differ from slice 5's in the third decimal.
+
 ## Run
 
 Python 3.10+, CPU only.
@@ -217,12 +249,13 @@ python scripts/slice7.py --epochs 30   # about 4 min, writes runs/slice7_dr_ense
 python scripts/slice8.py        # about 1.5 min, writes runs/slice8_residual_detector.json
 python scripts/slice8_real.py --stacking svla_so100_stacking.parquet --pickplace <pickplace parquet>
 python scripts/slice9_finetune.py --parquet svla_so100_stacking.parquet   # about 3 min
+python scripts/slice10_rollout.py --parquet svla_so100_stacking.parquet   # an estimated 28 CPU-minutes; ran on Kaggle (scripts/kaggle_slice10.py)
 python scripts/slice5.py --parquet svla_so100_stacking.parquet   # 15 s, needs the dataset file
 python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
 python scripts/slice5_twin.py --parquet svla_so100_stacking.parquet       # 19 s
 python scripts/slice6_export.py --parquet svla_so100_stacking.parquet   # writes runs/wm_real_mlp.onnx
 ORT_DIR=<onnxruntime 1.30.0> scripts/slice6_cpp.sh                      # C++ check, writes runs/slice6_cpp.json
-python -m pytest -q tests       # 33 passed
+python -m pytest -q tests       # 37 passed
 ```
 
 ## Next slices
@@ -236,6 +269,7 @@ python -m pytest -q tests       # 33 passed
 7. ~~ensemble members trained on different friction~~
 8. ~~shift detection from the prediction residual~~
 9. ~~sim pretraining vs real data size~~
+10. ~~rollout loss and a velocity state on real joints~~
 
 ## License
 
