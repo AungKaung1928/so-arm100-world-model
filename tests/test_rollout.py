@@ -1,0 +1,37 @@
+"""Slice 10 pieces: rollout starts stay inside an episode, the history state is the previous row, and the
+rollout-loss MLP learns a toy system."""
+import os, sys
+import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
+from so_arm100_wm.metrics import k_step_rmse
+from so_arm100_wm.models import RolloutMLP, ZeroModel, rollout_starts
+from slice10_rollout import with_previous
+
+
+def test_rollout_starts_do_not_cross_an_episode():
+    ep = np.array([0, 0, 0, 0, 1, 1, 2, 2, 2])
+    assert rollout_starts(ep, 3).tolist() == [0, 1, 6]
+    assert rollout_starts(ep, 1).tolist() == list(range(9))
+
+
+def test_history_state_is_the_previous_row_of_the_same_episode():
+    S = np.arange(12.0).reshape(6, 2)
+    d = {"S": S, "A": S + 100, "S1": S + 1, "ep": np.array([0, 0, 0, 1, 1, 1])}
+    q, h = with_previous(d)
+    assert q["S"].tolist() == S[[1, 2, 4, 5]].tolist()            # first row of each episode dropped
+    assert h["S"].tolist() == np.hstack([S[[1, 2, 4, 5]], S[[0, 1, 3, 4]]]).tolist()
+    assert h["S1"].tolist() == np.hstack([q["S1"], q["S"]]).tolist() and h["A"] is not d["A"]
+    assert h["ep"].tolist() == [0, 0, 1, 1]
+
+
+def test_rollout_mlp_learns_a_toy_system():
+    rng = np.random.default_rng(0)
+    ep = np.repeat(np.arange(8), 60)
+    A = rng.normal(size=(len(ep), 2))
+    S = np.zeros((len(ep), 2))
+    for i in range(1, len(ep)):
+        S[i] = 0 if ep[i] != ep[i - 1] else 0.9 * S[i - 1] + 0.1 * A[i - 1]
+    S1 = 0.9 * S + 0.1 * A
+    d = {"S": S, "A": A, "S1": S1, "ep": ep}
+    m = RolloutMLP(horizon=5, hidden=32, epochs=60, batch=32, seed=0).fit(S, A, S1, ep)
+    assert k_step_rmse(m, d, 5, j=2) < 0.2 * k_step_rmse(ZeroModel(), d, 5, j=2)
