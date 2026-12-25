@@ -31,6 +31,8 @@ def main():
     ap.add_argument("--test-eps", type=int, default=12)
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--k", type=int, default=10, help="rollout length of the loss and of the k-step error")
+    ap.add_argument("--eval-k", type=int, nargs="+", default=None,
+                    help="rollout lengths to score (default: --k only); the loss always uses --k")
     ap.add_argument("--threads", type=int, default=2)
     ap.add_argument("--out", default="runs/slice10_rollout.json")
     a = ap.parse_args()
@@ -39,7 +41,8 @@ def main():
     states = dict(zip(("q", "q+prev"), with_previous(load(a.parquet))))
     eps = np.unique(states["q"]["ep"])
     names = [f"{m} {s}" for s in states for m in ("linear", "mlp 1-step loss", "mlp rollout loss")]
-    rows = {n: {"one_step": [], f"k{a.k}": []} for n in names}
+    ks = a.eval_k or [a.k]
+    rows = {n: {"one_step": [], **{f"k{k}": [] for k in ks}} for n in names}
     for s in range(a.seeds):
         test = np.random.default_rng(s).choice(eps, a.test_eps, replace=False)   # slice 5's split
         for state, d in states.items():
@@ -50,11 +53,12 @@ def main():
                         tr["S"], tr["A"], tr["S1"], tr["ep"])}
             for n, m in fits.items():
                 rows[f"{n} {state}"]["one_step"].append(one_step_rmse(m, te, j=ARM))
-                rows[f"{n} {state}"][f"k{a.k}"].append(k_step_rmse(m, te, a.k, j=ARM))
-    print(f"| model | 1-step RMSE (deg) | {a.k}-step RMSE (deg) |\n|---|---|---|")
+                for k in ks:
+                    rows[f"{n} {state}"][f"k{k}"].append(k_step_rmse(m, te, k, j=ARM))
+    print("| model | 1-step RMSE (deg) | " + " | ".join(f"{k}-step" for k in ks) + " |")
     for n, r in rows.items():
         f = lambda v: f"{np.mean(v):.3f} ± {np.std(v):.3f}"
-        print(f"| {n} | {f(r['one_step'])} | {f(r[f'k{a.k}'])} |")
+        print(f"| {n} | {f(r['one_step'])} | " + " | ".join(f(r[f'k{k}']) for k in ks) + " |")
     out = {"args": dict(vars(a), parquet=os.path.basename(a.parquet)), "rows": int(len(states["q"]["S"])),
            "episodes": int(len(eps)), "fps": 30, "unit": "deg, 5 arm joints (gripper excluded)",
            "results": rows, "wall_s": round(time.time() - t0, 1)}
