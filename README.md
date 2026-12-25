@@ -240,6 +240,7 @@ git clone https://github.com/AungKaung1928/so-arm100-world-model
 cd so-arm100-world-model
 python3 -m venv .venv && . .venv/bin/activate                                       # first time only
 pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt   # first time only
+python -m pytest -q tests       # 37 passed; run it before the scripts below
 python scripts/slice1.py        # about 1 min, writes runs/slice1.json
 python scripts/slice2.py        # about 1.5 min, writes runs/slice2_ensemble.json
 python scripts/plot_slice2.py   # writes docs/slice2_disagreement.png
@@ -255,8 +256,9 @@ python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
 python scripts/slice5_twin.py --parquet svla_so100_stacking.parquet       # 19 s
 python scripts/slice6_export.py --parquet svla_so100_stacking.parquet   # writes runs/wm_real_mlp.onnx
 ORT_DIR=<onnxruntime 1.30.0> scripts/slice6_cpp.sh                      # C++ check, writes runs/slice6_cpp.json
-python -m pytest -q tests       # 37 passed
 ```
+
+The slice scripts overwrite tracked files in `runs/` and `docs/`. A rerun repeats every result number; the timing fields (`wall_s`, `ms_per_step`) change with the machine, and two README tests then fail because they compare the text with those files. `git checkout runs docs` restores the tracked files (it drops every uncommitted change there).
 
 ## Next slices
 
