@@ -45,7 +45,14 @@ def test_readme_slice10_matches_json():
     for line in lines(root):
         assert line in readme, line
     script = (root / "scripts/kaggle_slice10.py").read_text()
+    worse = 0
     for f in ("slice10_rollout.json", "slice10_rollout_pickplace.json"):
         d = json.loads((root / "runs" / f).read_text())
         assert d["args"]["seeds"] == 3 and d["args"]["epochs"] == 30 and d["args"]["k"] == 10
         assert d["args"]["threads"] == 4 and f in script
+        r = d["results"]
+        worse += sum(np.mean(r[f"{m} q+prev"]["k10"]) > np.mean(r[f"{m} q"]["k10"])
+                     for m in ("linear", "mlp 1-step loss", "mlp rollout loss"))
+        assert all(np.mean(r[f"{m} q+prev"]["one_step"]) < np.mean(r[f"{m} q"]["one_step"])
+                   for m in ("linear", "mlp 1-step loss", "mlp rollout loss"))
+    assert worse == 5 and "they make 5 of the 6 cases worse" in readme
