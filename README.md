@@ -84,19 +84,21 @@ Data: the public LeRobot dataset `lerobot/svla_so100_stacking` (one parquet file
 
 ### Sim-trained models on the real joints
 
-`so_arm100_wm/real.py` maps the real log into the sim model's format: degrees to radians with the zero offsets so-arm100-sim fitted on this dataset (`runs/real2sim_transfer.json`; LeRobot zeros are per calibration), 30 fps resampled to 20 Hz, absolute targets turned into delta actions (2.7 % of real action entries exceed the sim's 1 rad/s limit and are clipped), gripper columns held at the sim mean. `tests/test_real_map.py` checks units, timing and that state target + action gives the next target. Same 12 real test episodes per seed as above, error on the 5 arm joints at 20 Hz. Numbers in `runs/slice5_transfer.json` (`python scripts/slice5_transfer.py --parquet <file>`, 76 s, 2 threads).
+`so_arm100_wm/real.py` maps the real log into the sim model's format: degrees to radians with the zero offsets so-arm100-sim fitted on this dataset (`runs/real2sim_transfer.json`; LeRobot zeros are per calibration), 30 fps resampled to 20 Hz, absolute targets turned into delta actions (2.7 % of real action entries exceed the sim's 1 rad/s limit and are clipped), gripper columns held at the sim mean. `tests/test_real_map.py` checks units, timing and that state target + action gives the next target. Same 12 real test episodes per seed as above, error on the 5 arm joints at 20 Hz. Numbers in `runs/slice5_transfer.json` (`python scripts/slice5_transfer.py --parquet <file>`, 2 threads, 76 s in the first run, 477 s in the rerun of 2026-12-27 on a busy CPU).
 
 | model | 1-step RMSE (deg) | 10-step RMSE (deg) |
 |---|---|---|
 | zero (s' = s) | 0.931 ± 0.005 | 8.699 ± 0.031 |
-| sim-trained linear | 0.306 ± 0.004 | 5.903 ± 0.073 |
-| sim-trained MLP | 0.758 ± 0.097 | 13.183 ± 2.827 |
-| real-trained linear | 0.096 ± 0.003 | 1.412 ± 0.013 |
-| real-trained MLP | 0.095 ± 0.002 | 1.023 ± 0.023 |
+| sim-trained linear | 0.327 ± 0.004 | 5.904 ± 0.073 |
+| sim-trained MLP | 0.771 ± 0.095 | 13.190 ± 2.825 |
+| real-trained linear | 0.152 ± 0.003 | 1.389 ± 0.018 |
+| real-trained MLP | 0.146 ± 0.004 | 1.013 ± 0.069 |
 
-- The sim-trained MLP is worse than predicting no motion at 10 steps (13.18 vs 8.70 deg), with a large spread across seeds. The best model in sim is the worst on the real arm.
+**Correction (2026-12-27).** Until this date the 1-step errors in this table were too low: 0.096 deg for the real-trained linear model and 0.095 for the MLP. The joint velocity in the state was a central difference, so it held the next position, the value the model has to predict. It is now a backward difference that uses past samples only, and the table is rerun. The sim-trained models moved less at 1 step (0.306 to 0.327 and 0.758 to 0.771), every 10-step error moved by less than 0.03 deg, and no conclusion changed. No other table uses this velocity.
+
+- The sim-trained MLP is worse than predicting no motion at 10 steps (13.19 vs 8.70 deg), with a large spread across seeds. The best model in sim is the worst on the real arm.
 - The sim-trained linear model transfers in part: 32 % below no motion at 10 steps, still 4x the real-trained linear error.
-- Trained on real data in this format (20 Hz, joint velocities and the commanded target in the state), the MLP is 28 % below linear at 10 steps in all 3 seeds, unlike in the 30 fps table above, whose state has joint positions only. Which of the differences matters was not tested.
+- Trained on real data in this format (20 Hz, joint velocities and the commanded target in the state), the MLP is 27 % below linear at 10 steps in all 3 seeds, unlike in the 30 fps table above, whose state has joint positions only. Which of the differences matters was not tested.
 - Coverage: no real row has all 5 arm joints inside the sim training range (1st-99th percentile of the scripted episodes). Wrist flex is never inside: real -55.5 to -3.8 deg vs sim 56.4 to 92.4 deg; shoulder lift is inside on 34 % of rows. So the MLP is extrapolating everywhere, and this data cannot separate a coverage gap from a physics gap.
 - Not tested yet: whether the wrist flex sign or offset is wrong (offsets for joints 1 and 2 sit at the fit bound in so-arm100-sim).
 
@@ -259,7 +261,7 @@ git clone https://github.com/AungKaung1928/so-arm100-world-model
 cd so-arm100-world-model
 python3 -m venv .venv && . .venv/bin/activate                                       # first time only
 pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt   # first time only
-python -m pytest -q tests       # 38 passed; run it before the scripts below
+python -m pytest -q tests       # 39 passed; run it before the scripts below
 python scripts/slice1.py        # about 1 min, writes runs/slice1.json
 python scripts/slice2.py        # about 1.5 min, writes runs/slice2_ensemble.json
 python scripts/plot_slice2.py   # writes docs/slice2_disagreement.png

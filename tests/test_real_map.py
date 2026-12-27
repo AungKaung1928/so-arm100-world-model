@@ -22,3 +22,13 @@ def test_delta_action_reproduces_next_target():
     assert clipped == 0.0
     assert np.allclose(S[:, 10:15] + A * R.DELTA_SCALE, S1[:, 10:15])
     assert np.allclose(S1[:-1], S[1:])
+
+
+def test_state_does_not_see_later_frames():
+    st = np.random.default_rng(1).normal(0, 0.3, (91, 6)).cumsum(0)
+    later = st.copy()
+    later[31:] += 5.0                                # frame 31 on changed: 20 Hz samples 0-20 end at frame 30
+    S, *_ = R.episode_to_sim(st, st)
+    S2, *_ = R.episode_to_sim(later, later)
+    assert np.allclose(S[:21], S2[:21])
+    assert not np.allclose(S[21], S2[21])

@@ -33,7 +33,7 @@ def episode_to_sim(state_deg, action_deg):
     n = int((len(state_deg) - 1) / REAL_FPS * SIM_HZ) + 1
     q = resample(to_sim_rad(state_deg), n)
     tgt = resample(to_sim_rad(action_deg), n)
-    dq = np.gradient(q, 1.0 / SIM_HZ, axis=0) * QVEL_SCALE
+    dq = np.diff(q, axis=0, prepend=q[:1]) * SIM_HZ * QVEL_SCALE   # backward: a central difference would hold q[k+1], the label
     prev = np.vstack([tgt[:1], tgt[:-1]])          # state holds the target before this step's action
     a = ((tgt - prev) / DELTA_SCALE)[:-1]          # so s[k+1].target = s[k].target + a[k] * DELTA_SCALE
     clipped = float((np.abs(a) > 1).mean())
