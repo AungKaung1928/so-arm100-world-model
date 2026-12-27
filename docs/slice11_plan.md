@@ -55,6 +55,17 @@ Six earlier `ACTLite` runs that differ only in the training seed have a standard
 pairing removes none of it, a true difference must be about 0.54 to be found 4 times out of 5 with 3 seeds, 0.33 with 8
 and 0.23 with 16. So "no difference shown" will not mean "no effect": a gain below about 0.2 can be missed.
 
+## Cost
+
+Not run yet. A test of the whole script on a busy laptop CPU (6 demonstrations, 1 epoch, 2 episodes per arm) needed about
+10 s per evaluation episode, nearly all of it drawing the camera image. 4,800 episodes are then about 13 CPU-hours, or
+3 to 4 hours in 4 processes; the training time for 200 demonstrations was not measured with the extra heads. All arms
+must run on one machine with one set of demonstrations. `run` also needs `lerobot`, to read them.
+
+    python -m so_arm100_sim.record --root data/lift_red --repo-id local/so_arm100_lift_red --tasks lift:red --episodes 200 --height 96 --width 128
+    python scripts/slice11.py run --data data/lift_red --device cuda --jobs 4
+    python scripts/slice11.py merge
+
 ## What the result cannot show
 
 - Anything beyond lifting one red cube in this simulator. No real arm, no other task.
