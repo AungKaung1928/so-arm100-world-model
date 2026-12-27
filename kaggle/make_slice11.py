@@ -1,10 +1,11 @@
-"""Writes the Kaggle notebook of slice 11 (GPU T4, Internet on). Plan: docs/slice11_plan.md
+"""Writes the Kaggle notebooks of slice 11 (CPU machine, Internet on). Plan: docs/slice11_plan.md
 
-    python kaggle/make_slice11.py --rev <commit on GitHub>                          # kaggle/slice11.ipynb, the experiment
-    python kaggle/make_slice11.py --rev <commit> --smoke --out /tmp/smoke.ipynb     # training seed 99 only
+    python kaggle/make_slice11.py --rev <commit on GitHub>                                    # kaggle/slice11.ipynb, seeds 0 to 3
+    python kaggle/make_slice11.py --rev <commit> --seeds 4 5 6 7 --out /tmp/slice11_b.ipynb   # and so on up to 15
+    python kaggle/make_slice11.py --rev <commit> --seeds 99 --out /tmp/smoke.ipynb            # smoke test
 
-Input: a private dataset with the laptop's demonstrations (the lift_red folder). Recording them again on Kaggle does not
-give the same episodes (docs/slice11_plan.md). The two notebooks differ in the first line of the first code cell. A stopped session continues: attach its output as
+Input: a private dataset with the laptop's demonstrations (the lift_red folder). Recording them again gives the
+same episodes only on some processors (docs/slice11_plan.md). The notebooks differ in the first line of the first code cell. A stopped session continues: attach its output as
 input and run the notebook again.
 """
 import argparse
@@ -16,16 +17,15 @@ IL = "8860709"
 MD = """# Slice 11: does a future-prediction loss help a small chunked policy?
 
 Plan and decision rule: `docs/slice11_plan.md` in the repository. Results: `/kaggle/working/slice11`, one file per finished run.
-No success rate is printed; the table is made only when every run of both main arms exists."""
+No success rate is printed. `slice11.py merge` makes the table from the files of all notebooks, and refuses while a main run is missing."""
 
-CELLS = ["""SMOKE = SMOKE_HERE
+CELLS = ["""TRAIN_SEEDS = SEEDS_HERE
 import glob, os, shutil, subprocess, sys, time
 T_START = time.time()
 BUDGET_HOURS = 10.0      # no new run after this; a session ends at 12 h
 W, REPO, PY = "/kaggle/working", "/kaggle/temp/wm", "/kaggle/temp/venv/bin/python"
 os.makedirs("/kaggle/temp", exist_ok=True)
-os.environ["CUDA_VISIBLE_DEVICES"] = "0"
-print(subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv"], capture_output=True, text=True).stdout)
+print(next(l for l in open("/proc/cpuinfo") if l.startswith("model name")).strip())
 print("CPU cores", os.cpu_count())""",
          """%%bash
 set -e
@@ -34,10 +34,10 @@ git -C /kaggle/temp/wm checkout -q REV_HERE
 pip -q install uv
 uv venv -q -p 3.12 /kaggle/temp/venv
 P="uv pip -q install -p /kaggle/temp/venv/bin/python"
-$P torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu126
+$P torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cpu
 $P "lerobot[dataset]==0.6.1" mujoco==3.13.0 numpy==2.2.6 pyarrow==25.0.1 pillow==12.3.0 PyOpenGL==3.1.10 pandas==2.3.3
 $P --no-deps "so-arm100-sim @ git+https://github.com/AungKaung1928/so-arm100-sim@SIM_HERE" "so-arm100-il @ git+https://github.com/AungKaung1928/so-arm100-il@IL_HERE"
-/kaggle/temp/venv/bin/python -c "import torch, mujoco, lerobot, numpy; x = torch.ones(8, 8, device='cuda'); print(torch.__version__, (x @ x).sum().item(), mujoco.__version__, lerobot.__version__, numpy.__version__)" """,
+/kaggle/temp/venv/bin/python -c "import torch, mujoco, lerobot, numpy; x = torch.ones(8, 8); print(torch.__version__, (x @ x).sum().item(), mujoco.__version__, lerobot.__version__, numpy.__version__)" """,
          """def gl(backend):
     code = ("from OpenGL import GL; from so_arm100_sim import render, scene; r = render.Renderer(scene.build_model(1), 16, 16); "
             "print(GL.glGetString(GL.GL_RENDERER).decode())")
@@ -62,21 +62,19 @@ if old:
 r = subprocess.run([PY, "scripts/slice11_check_demos.py", "--data", DATA], cwd=REPO, capture_output=True, text=True)
 print(r.stdout, r.stderr[-1500:])
 assert r.returncode == 0, "the demonstrations are not the laptop's: nothing is trained\"""",
-         """cmd = [PY, "-u", "scripts/slice11.py", "run", "--data", DATA, "--out", OUT, "--device", "cuda", "--jobs", str(os.cpu_count()),
-       "--budget-h", f"{BUDGET_HOURS - (time.time() - T_START) / 3600:.2f}"] + (["--train-seeds", "99"] if SMOKE else [])
+         """cmd = [PY, "-u", "scripts/slice11.py", "run", "--data", DATA, "--out", OUT, "--jobs", str(os.cpu_count()),
+       "--budget-h", f"{BUDGET_HOURS - (time.time() - T_START) / 3600:.2f}"] + ["--train-seeds", *map(str, TRAIN_SEEDS)]
 p = subprocess.Popen(cmd, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 for line in p.stdout:
     if "finished" in line or "Error" in line or "Traceback" in line or "epoch 30:" in line:
         print(line.rstrip(), flush=True)
 rc = p.wait()
 print({0: "all runs finished", 75: "time budget spent: attach this output and run again"}.get(rc, f"failed, exit {rc}"))
-assert rc in (0, 75)
-if rc == 0 and not SMOKE:
-    subprocess.run([PY, "scripts/slice11.py", "merge", "--out", OUT, "--table", W + "/slice11.json"], cwd=REPO, check=True)"""]
+assert rc in (0, 75)"""]
 
 
-def build(rev, smoke=False):
-    code = [c.replace("SMOKE_HERE", str(smoke)).replace("REV_HERE", rev).replace("SIM_HERE", SIM).replace("IL_HERE", IL) for c in CELLS]
+def build(rev, seeds=(0, 1, 2, 3)):
+    code = [c.replace("SEEDS_HERE", str(list(seeds))).replace("REV_HERE", rev).replace("SIM_HERE", SIM).replace("IL_HERE", IL) for c in CELLS]
     cells = [{"cell_type": "markdown", "metadata": {}, "source": MD.splitlines(True)}]
     cells += [{"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": c.splitlines(True)} for c in code]
     return {"cells": cells, "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"}},
@@ -86,8 +84,8 @@ def build(rev, smoke=False):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--rev", required=True)
-    ap.add_argument("--smoke", action="store_true")
+    ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3])
     ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "slice11.ipynb"))
     a = ap.parse_args()
     with open(a.out, "w") as f:
-        json.dump(build(a.rev, a.smoke), f, indent=1)
+        json.dump(build(a.rev, a.seeds), f, indent=1)

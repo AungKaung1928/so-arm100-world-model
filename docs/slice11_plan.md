@@ -85,6 +85,13 @@ the processors (0.00002 at first contact) grows and episode 5 ends differently. 
 private dataset. Both machines draw images with the software renderer llvmpipe: over the first frames of the 5 equal
 episodes the mean difference is 0.001 of 255 (largest single value 42). Nothing had been trained.
 
+**Machine chosen 2026-12-28, by time only, still before any run of the experiment.** Smoke test with seed 99 on a Kaggle CPU
+machine (AMD EPYC 7B12, 4 cores): 200 demonstrations recorded there had exactly the laptop's episode lengths and compared values, so the
+difference above belongs to the processor of the GPU machine, not to Kaggle in general. One run took 13 to 14 min of
+training and 6 to 7 min of evaluation. All 48 runs use Kaggle CPU machines, in four notebooks with four training
+seeds each. The three arms of a seed always run in the same notebook, so the paired comparison never crosses machines.
+Kaggle may give the notebooks different processors; each prints its model. The laptop's files stay the input.
+
 ## What the result cannot show
 
 - Anything beyond lifting one red cube in this simulator. No real arm, no other task.

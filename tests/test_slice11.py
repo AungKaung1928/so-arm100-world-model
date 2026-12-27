@@ -109,8 +109,8 @@ def test_kaggle_code_cells_compile_and_the_notebook_is_the_generated_one():
         src = "".join(c["source"])
         if c["cell_type"] == "code" and not src.startswith("%%"):
             compile(src, "cell", "exec")
-    a, b = (json.dumps(M.build("x", s)) for s in (True, False))
-    assert a.replace("SMOKE = True", "SMOKE = False") == b
+    a, b = (json.dumps(M.build("x", s)) for s in ([99], [4, 5, 6, 7]))
+    assert a.replace("TRAIN_SEEDS = [99]", "TRAIN_SEEDS = [4, 5, 6, 7]") == b
     path = ROOT / "kaggle/slice11.ipynb"
     if path.exists():
         nb = json.loads(path.read_text())
