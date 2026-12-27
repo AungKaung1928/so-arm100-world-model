@@ -1,0 +1,12 @@
+{
+ "horizon": 20,
+ "episodes": 200,
+ "frames": 14487,
+ "pairs": 10487,
+ "test_pairs": 2057,
+ "image_cells": 235,
+ "image_cells_total": 576,
+ "state_r2_from_state_actions": 0.9471593306830192,
+ "image_r2_from_state_actions": 0.3136538542871601,
+ "image_r2_from_state_actions_image": 0.5343240966084875
+}

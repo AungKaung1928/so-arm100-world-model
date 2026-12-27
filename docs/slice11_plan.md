@@ -1,0 +1,63 @@
+# Slice 11 plan: does predicting the future help a small policy?
+
+Written on 2026-12-27, before the policy code and before any training. Status: **not run**.
+
+## Question
+
+`ACTLite` from [so-arm100-il](https://github.com/AungKaung1928/so-arm100-il) maps one camera image and the joint state to
+the next 20 actions. If the same network must also predict what it will see after those 20 steps, does it lift the cube
+more often? This is a small policy with a future-prediction loss. It is not a world action model: nothing is generated
+or planned with at run time, and the extra outputs are thrown away after training.
+
+## What to predict
+
+Checked first with linear fits on the 200 demonstrations (160 to fit, 40 to test; `scripts/slice11_targets.py`,
+`runs/slice11_targets.json`), 20 steps ahead, share of variance explained (R²):
+
+| Target | from state + the 20 actions | with the current image added |
+|---|---|---|
+| joint state (15 numbers) | 0.95 | not computed |
+| camera image averaged to 12 x 16 cells | 0.31 | 0.53 |
+
+The recorded actions are joint targets, so the future joint state is almost a copy of the actions the policy already
+learns. A loss on it should add little. The coarse image holds the cube, so it is the main target.
+
+## Design
+
+| | |
+|---|---|
+| Arms | `none`: action loss only. `image`: + 0.5 x L1 on the coarse image 20 steps ahead. `state`: + 0.5 x L1 on the joint state 20 steps ahead |
+| Same in all arms | network with both extra heads, initial weights, batch order, train/validation split and every other setting of a training seed; only the two loss weights differ |
+| Loss weight | 0.5, fixed now, not tuned. Targets are scaled to unit variance with training statistics; image cells that hardly change (sd up to 0.01) and frames without a frame 20 steps later are left out |
+| Training seeds | 0-15 in every arm, 48 runs. No seeds are added after looking at a result |
+| Data | the 200 demonstrations of `lift:red` recorded with seed 0, front camera 96 x 128 |
+| Training | 30 epochs, batch 64, lr 1e-3, 80/20 split by episode, last epoch kept |
+| Evaluation | nominal physics, evaluation seeds 1-4, 25 episodes each = 100 per run. Seed 0 is left out: it repeats the scenes of the demonstrations |
+| Unit of analysis | the training run |
+
+## Decision rule
+
+Main comparison: success of `image` minus `none`, paired by training seed, mean with a 95 % percentile bootstrap
+interval over training seeds. Applied only when all runs of both arms exist.
+
+| 95 % interval | Conclusion |
+|---|---|
+| lower end above 0 | the future-image loss helps in this setup |
+| contains 0 | no difference shown |
+| upper end below 0 | it hurts |
+
+`state` minus `none` is computed the same way and reported as secondary. Expected: no difference shown. The prediction
+error of the extra heads is reported, but it decides nothing.
+
+## Why 16 seeds and not 3
+
+Six earlier `ACTLite` runs that differ only in the training seed have a standard deviation of 0.24 in success rate. If
+pairing removes none of it, a true difference must be about 0.54 to be found 4 times out of 5 with 3 seeds, 0.33 with 8
+and 0.23 with 16. So "no difference shown" will not mean "no effect": a gain below about 0.2 can be missed.
+
+## What the result cannot show
+
+- Anything beyond lifting one red cube in this simulator. No real arm, no other task.
+- That other loss weights, horizons or targets behave the same.
+- Why it helps, if it does: any extra image loss may act as a regulariser. A target that is not the future (the current
+  image) would be the next control.
