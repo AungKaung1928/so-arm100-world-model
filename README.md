@@ -116,6 +116,8 @@ Data: the public LeRobot dataset `lerobot/svla_so100_stacking` (one parquet file
 
 Limit: one real dataset, one task, offsets from a fit with two joints at their bound.
 
+Limit, added 2026-12-27: the zero offsets were fitted on episodes 0-9 of each dataset, the servo parameters on episodes 0-9 of the pick-place one, and 1 to 4 of the 12 test episodes per seed are among them. Scored only on the test episodes the fit never saw, the twin-trained and the real-trained MLP are at 0.734 vs 0.657 deg on stacking (12 % above) and 0.690 vs 0.571 deg on pick-place (21 % above) at 10 steps, so the gap does not come from those episodes (`scripts/slice5_twin_fit_overlap.py`, `runs/slice5_twin_fit_overlap.json`).
+
 ### Second dataset: `svla_so100_pickplace`
 
 Same scripts on `lerobot/svla_so100_pickplace` (19,581 transitions, 50 episodes), twin with the offsets fitted on this dataset (`--offsets -17.622 -39.892 36.525 -54.88 -89.912`, so-arm100-sim `runs/real2sim_fit.json`). Tested on real episodes. Numbers in `runs/slice5_real_pickplace.json`, `runs/slice5_twin_pickplace.json`.
@@ -261,7 +263,7 @@ git clone https://github.com/AungKaung1928/so-arm100-world-model
 cd so-arm100-world-model
 python3 -m venv .venv && . .venv/bin/activate                                       # first time only
 pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt   # first time only
-python -m pytest -q tests       # 39 passed; run it before the scripts below
+python -m pytest -q tests       # 40 passed; run it before the scripts below
 python scripts/slice1.py        # about 1 min, writes runs/slice1.json
 python scripts/slice2.py        # about 1.5 min, writes runs/slice2_ensemble.json
 python scripts/plot_slice2.py   # writes docs/slice2_disagreement.png
@@ -275,6 +277,7 @@ python scripts/slice10_rollout.py --parquet svla_so100_stacking.parquet --eval-k
 python scripts/slice5.py --parquet svla_so100_stacking.parquet   # 15 s, needs the dataset file
 python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
 python scripts/slice5_twin.py --parquet svla_so100_stacking.parquet       # 19 s
+python scripts/slice5_twin_fit_overlap.py --stacking svla_so100_stacking.parquet --pickplace <pickplace parquet>   # about 3 min on a busy CPU
 python scripts/slice6_export.py --parquet svla_so100_stacking.parquet   # writes runs/wm_real_mlp.onnx
 ORT_DIR=<onnxruntime 1.30.0> scripts/slice6_cpp.sh                      # C++ check, writes runs/slice6_cpp.json
 ```

@@ -145,6 +145,21 @@ def test_readme_slice5_twin_matches_json():
     assert f"differ by {t['twin_vs_real_state_rmse_deg']:.2f} deg RMSE" in readme
 
 
+def test_readme_slice5_twin_fit_overlap_matches_json():
+    o = json.loads((ROOT / "runs/slice5_twin_fit_overlap.json").read_text())["results"]
+    readme = (ROOT / "README.md").read_text()
+    for name, label, twin_file, real_file in [("stacking", "stacking", "slice5_twin", "slice5_real"),
+                                              ("pickplace", "pick-place", "slice5_twin_pickplace", "slice5_real_pickplace")]:
+        r = o[name]
+        published = [json.loads((ROOT / f"runs/{f}.json").read_text())["results"] for f in (twin_file, real_file)]
+        assert np.allclose(r["twin MLP"]["all"], published[0]["twin MLP"]["k10"])
+        assert np.allclose(r["real MLP"]["all"], published[1]["mlp"]["k10"])
+        t, m = np.mean(r["twin MLP"]["unseen"]), np.mean(r["real MLP"]["unseen"])
+        assert f"{t:.3f} vs {m:.3f} deg on {label} ({round(100 * (t / m - 1))} % above)" in readme
+    n = o["stacking"]["fit_episodes_in_test"] + o["pickplace"]["fit_episodes_in_test"]
+    assert f"{min(n)} to {max(n)} of the 12 test episodes" in readme
+
+
 def test_readme_slice5_pickplace_matches_json():
     r = json.loads((ROOT / "runs/slice5_real_pickplace.json").read_text())
     t = json.loads((ROOT / "runs/slice5_twin_pickplace.json").read_text())
