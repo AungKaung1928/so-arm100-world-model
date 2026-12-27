@@ -264,7 +264,7 @@ cd so-arm100-world-model
 python3 -m venv .venv && . .venv/bin/activate                                       # first time only
 pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt   # first time only
 pip install --no-deps "so-arm100-il @ git+https://github.com/AungKaung1928/so-arm100-il@8860709"   # slice 11
-python -m pytest -q tests       # 49 passed; run it before the scripts below
+python -m pytest -q tests       # 52 passed; run it before the scripts below
 python scripts/slice1.py        # about 1 min, writes runs/slice1.json
 python scripts/slice2.py        # about 1.5 min, writes runs/slice2_ensemble.json
 python scripts/plot_slice2.py   # writes docs/slice2_disagreement.png

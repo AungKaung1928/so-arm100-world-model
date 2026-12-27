@@ -73,6 +73,12 @@ must run on one machine with one set of demonstrations. `run` also needs `lerobo
     python scripts/slice11.py run --data data/lift_red --jobs 4 --budget-h 7
     python scripts/slice11.py merge
 
+**Added 2026-12-28, before any run of the experiment.** All 48 runs are done on one Kaggle machine type (`kaggle/slice11.ipynb`),
+not on the laptop. The demonstrations are recorded there again, so that training and evaluation images come from the
+same renderer. They must have the laptop's 200 episode lengths, and the same joint states and actions at each episode's first and last
+frame to 0.001, or the notebook stops (`scripts/slice11_check_demos.py`). Training seed 99 is run first as a smoke test and is not part of
+the result. Success rates are not printed while runs are missing. Design, seeds and decision rule are unchanged.
+
 ## What the result cannot show
 
 - Anything beyond lifting one red cube in this simulator. No real arm, no other task.

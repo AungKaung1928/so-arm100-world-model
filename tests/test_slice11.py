@@ -80,3 +80,40 @@ def test_plan_numbers_match_the_target_check():
     assert (f"| camera image averaged to 12 x 16 cells | {d['image_r2_from_state_actions']:.2f} | "
             f"{d['image_r2_from_state_actions_image']:.2f} |") in plan
     assert ARMS == {"none": (0, 0), "image": (0.5, 0), "state": (0, 0.5)} and len(slice11.SEEDS) == 16
+
+
+def test_demo_check_accepts_rounding_and_stops_on_a_real_difference():
+    import slice11_check_demos as C
+    want = json.loads(Path(C.REF).read_text())
+    assert len(want["lengths"]) == 200 and sum(want["lengths"]) == 14487
+    got = json.loads(json.dumps(want))
+    got["action_last"][3][2] += 1e-4
+    assert C.problem(got, want) is None
+    got["action_last"][3][2] += 1e-2
+    assert "action_last differs" in C.problem(got, want)
+    got["lengths"][0] += 1
+    assert "lengths differ" in C.problem(got, want)
+
+
+def test_no_table_while_a_main_run_is_missing(tmp_path):
+    from types import SimpleNamespace
+    (tmp_path / "none_s0.json").write_text(json.dumps({"settings": {}, "success": 1.0, "history": [{}]}))
+    with pytest.raises(SystemExit, match="lacks 31 runs"):
+        slice11.merge(SimpleNamespace(out=str(tmp_path), table=str(tmp_path / "t.json")))
+
+
+def test_kaggle_code_cells_compile_and_the_notebook_is_the_generated_one():
+    sys.path.insert(0, str(ROOT / "kaggle"))
+    import make_slice11 as M
+    for c in M.build("x")["cells"]:
+        src = "".join(c["source"])
+        if c["cell_type"] == "code" and not src.startswith("%%"):
+            compile(src, "cell", "exec")
+    a, b = (json.dumps(M.build("x", s)) for s in (True, False))
+    assert a.replace("SMOKE = True", "SMOKE = False") == b
+    path = ROOT / "kaggle/slice11.ipynb"
+    if path.exists():
+        nb = json.loads(path.read_text())
+        rev = "".join(nb["cells"][2]["source"]).split("checkout -q ")[1].split()[0]
+        assert nb == M.build(rev)
+    assert M.SIM in (ROOT / "requirements.txt").read_text() and f"so-arm100-il@{M.IL}" in (ROOT / "README.md").read_text()

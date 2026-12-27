@@ -16,7 +16,9 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import mujoco
 import numpy as np
+import torch
 
 from so_arm100_wm.future_policy import ARMS, train
 
@@ -32,8 +34,11 @@ def write_json(path, d):
 
 def one_thread():
     os.environ["LP_NUM_THREADS"] = "1"      # software GL starts one thread per core otherwise
-    import torch
     torch.set_num_threads(1)
+
+
+def device_name(device):
+    return torch.cuda.get_device_name(0) if device == "cuda" else device
 
 
 def eval_unit(ckpt, seed, episodes, hw):
@@ -60,7 +65,8 @@ def run(a):
         for x in (e.state, e.action, e.image):
             sha.update(x.tobytes())
     settings = {"task": TASK, "demos": len(eps), "data_sha256": sha.hexdigest(), "epochs": a.epochs,
-                "eval_seeds": a.eval_seeds, "episodes_per_eval_seed": a.episodes, "device": a.device}
+                "eval_seeds": a.eval_seeds, "episodes_per_eval_seed": a.episodes, "device": device_name(a.device),
+                "torch": torch.__version__, "mujoco": mujoco.__version__}
     with mp.get_context("spawn").Pool(a.jobs, one_thread) as pool:
         for seed in a.train_seeds:                       # seed by seed: a stopped run has complete groups
             for arm in ARMS:
@@ -83,8 +89,9 @@ def run(a):
                 write_json(path, {"arm": arm, "train_seed": seed, "success": float(np.mean(parts)),
                                   "per_eval_seed": [float(np.mean(p)) for p in parts], "history": hist,
                                   "train_s": t2 - t1, "eval_s": time.perf_counter() - t2, "settings": settings})
-                print(f"{arm} seed {seed}: success {np.mean(parts):.2f}, train {t2 - t1:.0f} s, "
-                      f"eval {time.perf_counter() - t2:.0f} s", flush=True)
+                # no success rate here: nobody should see partial results (docs/slice11_plan.md)
+                print(f"{arm} seed {seed} finished: train {t2 - t1:.0f} s, eval {time.perf_counter() - t2:.0f} s, "
+                      f"total {(time.perf_counter() - t0) / 60:.0f} min", flush=True)
     return 0
 
 
@@ -118,6 +125,9 @@ def merge(a):
     settings = next(iter(rows.values()))["settings"]
     if any(r["settings"] != settings for r in rows.values()):
         raise SystemExit("the result files have different settings")
+    missing = [f"{arm}_s{s}" for arm in ("none", "image") for s in SEEDS if (arm, s) not in rows]
+    if missing:
+        raise SystemExit(f"no table yet, the main comparison lacks {len(missing)} runs: {' '.join(missing)}")
     arms = {arm: {"success": {s: rows[arm, s]["success"] for s in SEEDS if (arm, s) in rows},
                   "val_last_epoch": {s: {k: v for k, v in rows[arm, s]["history"][-1].items() if k.startswith("val")}
                                      for s in SEEDS if (arm, s) in rows}} for arm in ARMS}
