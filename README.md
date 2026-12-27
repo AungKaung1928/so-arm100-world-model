@@ -1,5 +1,7 @@
 # so-arm100-world-model
 
+[![ci](https://github.com/AungKaung1928/so-arm100-world-model/actions/workflows/ci.yml/badge.svg)](https://github.com/AungKaung1928/so-arm100-world-model/actions/workflows/ci.yml) [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Python 3.12](https://img.shields.io/badge/python-3.12-blue)](.github/workflows/ci.yml)
+
 A learned state-dynamics model for the [so-arm100-sim](https://github.com/AungKaung1928/so-arm100-sim) MuJoCo bench, CPU only. Learn s' = s + f(s, a), then test it: uncertainty (slice 2), planning (3), wrong physics (4, 7, 8), real SO-100 joints (5, 9, 10) and C++ inference (6).
 
 Slice 1 result: on held-out episodes, a 2-layer MLP beats a linear model by 38 % at one step and 26 % over a 10-step open-loop rollout.
