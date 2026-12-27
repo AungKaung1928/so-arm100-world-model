@@ -57,13 +57,20 @@ and 0.23 with 16. So "no difference shown" will not mean "no effect": a gain bel
 
 ## Cost
 
-Not run yet. A test of the whole script on a busy laptop CPU (6 demonstrations, 1 epoch, 2 episodes per arm) needed about
-10 s per evaluation episode, nearly all of it drawing the camera image. 4,800 episodes are then about 13 CPU-hours, or
-3 to 4 hours in 4 processes; the training time for 200 demonstrations was not measured with the extra heads. All arms
+Not run yet. Timed on 2026-12-28 on a laptop CPU, 4 threads, all 200 demonstrations, 2 epochs and 8 episodes per arm, with
+training seed 99, which is not part of the experiment:
+
+| Step | Measured, three arms | One full run (estimate) |
+|---|---|---|
+| Training | 32 to 42 s for 2 epochs | about 9 min for 30 epochs |
+| Evaluation, 4 processes, start included | 27 to 31 s for 8 episodes | about 6 min for 100 episodes |
+
+So 48 runs are about 12 hours on this laptop, the 32 runs of the main comparison about 8, if it never slows down for
+heat. The script stops after `--budget-h` hours and continues with the same command. All arms
 must run on one machine with one set of demonstrations. `run` also needs `lerobot`, to read them.
 
     python -m so_arm100_sim.record --root data/lift_red --repo-id local/so_arm100_lift_red --tasks lift:red --episodes 200 --height 96 --width 128
-    python scripts/slice11.py run --data data/lift_red --device cuda --jobs 4
+    python scripts/slice11.py run --data data/lift_red --jobs 4 --budget-h 7
     python scripts/slice11.py merge
 
 ## What the result cannot show
