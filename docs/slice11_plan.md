@@ -79,6 +79,12 @@ same renderer. They must have the laptop's 200 episode lengths, and the same joi
 frame to 0.001, or the notebook stops (`scripts/slice11_check_demos.py`). Training seed 99 is run first as a smoke test and is not part of
 the result. Success rates are not printed while runs are missing. Design, seeds and decision rule are unchanged.
 
+**Changed 2026-12-28, still before any run of the experiment.** The first smoke test stopped at the check above: Kaggle recorded
+200 episodes with 14,537 frames, the laptop 14,487. The first 5 episodes are equal, then a rounding difference between
+the processors (0.00002 at first contact) grows and episode 5 ends differently. Therefore the laptop's own files are used, as a
+private dataset. Both machines draw images with the software renderer llvmpipe: over the first frames of the 5 equal
+episodes the mean difference is 0.001 of 255 (largest single value 42). Nothing had been trained.
+
 ## What the result cannot show
 
 - Anything beyond lifting one red cube in this simulator. No real arm, no other task.

@@ -3,7 +3,8 @@
     python kaggle/make_slice11.py --rev <commit on GitHub>                          # kaggle/slice11.ipynb, the experiment
     python kaggle/make_slice11.py --rev <commit> --smoke --out /tmp/smoke.ipynb     # training seed 99 only
 
-The two notebooks differ in the first line of the first code cell. A stopped session continues: attach its output as
+Input: a private dataset with the laptop's demonstrations (the lift_red folder). Recording them again on Kaggle does not
+give the same episodes (docs/slice11_plan.md). The two notebooks differ in the first line of the first code cell. A stopped session continues: attach its output as
 input and run the notebook again.
 """
 import argparse
@@ -49,19 +50,15 @@ if not gl("egl"):
 print("GL:", BACKEND, "|", gl(BACKEND))
 assert gl(BACKEND), "no GL backend"
 os.environ.update(MUJOCO_GL=BACKEND, PYOPENGL_PLATFORM=BACKEND)""",
-         """DATA, OUT = W + "/data/lift_red", W + "/slice11"
+         """DATA, OUT = "/kaggle/temp/lift_red", W + "/slice11"
+src = glob.glob("/kaggle/input/**/recording_log.json", recursive=True)
+assert len(src) == 1, f"attach the private dataset with the laptop's demonstrations: {src}"
+shutil.copytree(os.path.dirname(src[0]), DATA)
 old = glob.glob("/kaggle/input/**/slice11", recursive=True)
 assert len(old) <= 1, f"attach only the newest output: {old}"
 if old:
-    shutil.copytree(os.path.dirname(old[0]) + "/data", W + "/data")
     shutil.copytree(old[0], OUT)
     print("continuing,", len(glob.glob(OUT + "/*.json")), "runs finished")
-else:
-    t = time.time()
-    r = subprocess.run([PY, "-m", "so_arm100_sim.record", "--root", DATA, "--repo-id", "local/so_arm100_lift_red", "--tasks", "lift:red",
-                        "--episodes", "200", "--height", "96", "--width", "128"], capture_output=True, text=True)
-    print(r.stdout[-300:], r.stderr[-1500:] if r.returncode else "", f"recorded in {time.time() - t:.0f} s")
-    assert r.returncode == 0
 r = subprocess.run([PY, "scripts/slice11_check_demos.py", "--data", DATA], cwd=REPO, capture_output=True, text=True)
 print(r.stdout, r.stderr[-1500:])
 assert r.returncode == 0, "the demonstrations are not the laptop's: nothing is trained\"""",
