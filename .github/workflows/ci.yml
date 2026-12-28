@@ -34,3 +34,5 @@ jobs:
           tar xzf ort.tgz
       - name: C++ parity check (exits 1 if any output is 1e-3 deg or more from PyTorch)
         run: ORT_DIR=$PWD/onnxruntime-linux-x64-1.30.0 scripts/slice6_cpp.sh
+      - name: the parity check must fail on a wrong and on a NaN reference value
+        run: scripts/slice6_check_fails.sh

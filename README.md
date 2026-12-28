@@ -65,7 +65,7 @@ Models trained on nominal physics (as above), tested on 10 episodes (env seed 1)
 
 - Double friction raises the median 1-step error by 50 % (1.82 to 2.73 mrad), but the ensemble disagreement does not rise (1.06 to 1.03). The ensemble does not flag this physics shift, unlike the unseen tasks in slice 2 (2.60-2.97). All five members learned the same nominal friction, so they are wrong in the same way.
 - Closed loop is unchanged at all three settings: MPC replans from the measured state every step, and the reach goal tolerates the extra error.
-- The x1 row repeats slice 3's settings: 58/60 here vs 59/60 there for the ensemble MPC. The one-episode difference was not traced.
+- The x1 row repeats slice 3's settings: 58/60 here vs 59/60 there for the ensemble MPC. The models are the same; the planner's random numbers are not: slice 3 draws one stream per planner seed across the 20 episodes, slice 4 restarts the stream in every episode. (Traced 2026-12-28; until then this said "not traced".)
 
 Limit: one physics parameter, one goal, simulated arm. Members trained on different friction: slice 7 (they do not flag it either). A residual-based detector: slice 8.
 
@@ -136,7 +136,7 @@ Same scripts on `lerobot/svla_so100_pickplace` (19,581 transitions, 50 episodes)
 
 ## Slice 6: the real-data model in C++ (ONNX Runtime)
 
-`scripts/slice6_export.py` retrains the slice-5 MLP (stacking, split seed 0) and exports it to `runs/wm_real_mlp.onnx` with normalisation and the residual folded in, float32: inputs s, a (SO-100 degrees), output s'. 70,662 parameters, 284 kB. `cpp/wm_infer.cpp` loads it with the ONNX Runtime 1.30.0 C++ API, runs 1,000 real test rows one per call on one pinned core, and exits 1 if any output differs from the PyTorch float64 prediction by 1e-3 deg or more (a corrupted reference row exits 1). Numbers in `runs/slice6_cpp.json` (`ORT_DIR=... scripts/slice6_cpp.sh`, 3 runs).
+`scripts/slice6_export.py` retrains the slice-5 MLP (stacking, split seed 0) and exports it to `runs/wm_real_mlp.onnx` with normalisation and the residual folded in, float32: inputs s, a (SO-100 degrees), output s'. 70,662 parameters, 284 kB. `cpp/wm_infer.cpp` loads it with the ONNX Runtime 1.30.0 C++ API, runs 1,000 real test rows one per call on one pinned core, and exits 1 if any output differs from the PyTorch float64 prediction by 1e-3 deg or more (a corrupted reference row exits 1; until 2026-12-28 a NaN output passed the check, now it exits 1 too, and the result below is unchanged). Numbers in `runs/slice6_cpp.json` (`ORT_DIR=... scripts/slice6_cpp.sh`, 3 runs).
 
 | check | result |
 |---|---|

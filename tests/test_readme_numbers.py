@@ -343,6 +343,12 @@ def test_readme_finding_sentences_match_json():
              f"does not rise ({m(x1['dis_median'])} to {m(x2['dis_median'])})",
              f"unlike the unseen tasks in slice 2 ({m(tasks[0])}-{m(tasks[1])})",
              f"{ok(x1['mpc_ens'])} here vs {ok(s3['mpc_ens'])} there for the ensemble MPC"]
+    # why they differ: slice 4 restarts the planner's random stream per episode, so only episode 0 of a seed is the same
+    for c in ("mpc_ens", "mpc_linear"):
+        for one_stream, restarted in zip(s3[c], x1[c]):
+            same = [a["ee_err_m"] == b["ee_err_m"] for a, b in zip(one_stream, restarted)]
+            assert same[0] and not any(same[1:])
+    want.append("slice 3 draws one stream per planner seed across the 20 episodes, slice 4 restarts the stream in every episode")
 
     s7 = load("slice7_dr_ensemble")["results"]
     A, B = s7["A_nominal"], s7["B_friction_members"]

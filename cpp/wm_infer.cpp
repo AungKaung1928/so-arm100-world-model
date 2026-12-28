@@ -45,7 +45,10 @@ int main(int argc, char** argv) {
     auto t0 = std::chrono::steady_clock::now();
     run(i, out);
     us[i] = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
-    for (int j = 0; j < 6; ++j) max_abs = std::max(max_abs, std::fabs(double(out[j]) - ref[i * 18 + 12 + j]));
+    for (int j = 0; j < 6; ++j) {
+      const double d = std::fabs(double(out[j]) - ref[i * 18 + 12 + j]);
+      max_abs = std::max(max_abs, std::isnan(d) ? INFINITY : d);  // std::max alone drops a NaN
+    }
   }
   std::sort(us.begin(), us.end());
   std::printf("{\"rows\": %zu, \"max_abs_deg\": %.3g, \"p50_us\": %.1f, \"p99_us\": %.1f}\n", n, max_abs,
