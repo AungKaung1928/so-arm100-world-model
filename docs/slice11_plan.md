@@ -1,6 +1,6 @@
 # Slice 11 plan: does predicting the future help a small policy?
 
-Written on 2026-12-27, before the policy code and before any training. Status: **not run**.
+Written on 2026-12-27, before the policy code and before any training. Status: **run on 2026-12-28**, all 48 runs; result: no difference shown ([README](../README.md), `runs/slice11.json`). Nothing below was changed after the first run except this line and the first words under Cost.
 
 ## Question
 
@@ -57,7 +57,7 @@ and 0.23 with 16. So "no difference shown" will not mean "no effect": a gain bel
 
 ## Cost
 
-Not run yet. Timed on 2026-12-28 on a laptop CPU, 4 threads, all 200 demonstrations, 2 epochs and 8 episodes per arm, with
+Estimate made before the runs; on Kaggle a run took 28 to 36 min. Timed on 2026-12-28 on a laptop CPU, 4 threads, all 200 demonstrations, 2 epochs and 8 episodes per arm, with
 training seed 99, which is not part of the experiment:
 
 | Step | Measured, three arms | One full run (estimate) |

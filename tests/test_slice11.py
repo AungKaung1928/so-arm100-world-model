@@ -117,3 +117,15 @@ def test_kaggle_code_cells_compile_and_the_notebook_is_the_generated_one():
         rev = "".join(nb["cells"][2]["source"]).split("checkout -q ")[1].split()[0]
         assert nb == M.build(rev)
     assert M.SIM in (ROOT / "requirements.txt").read_text() and f"so-arm100-il@{M.IL}" in (ROOT / "README.md").read_text()
+
+
+def test_readme_result_is_the_run_file():
+    from slice11_text import lines
+    text, decision = lines()
+    readme = (ROOT / "README.md").read_text()
+    for t in text:
+        assert t in readme, t
+    assert decision == "no difference shown" and f"**By the rule: {decision}.**" in readme
+    d = json.loads((ROOT / "runs/slice11.json").read_text())
+    rows = {(a, s): {"success": d["arms"][a]["success"][str(s)]} for a in ARMS for s in range(16)}
+    assert slice11.compare(rows, "image", range(16)) == d["main_image_minus_none"]

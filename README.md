@@ -254,6 +254,24 @@ Where it ran: a Kaggle CPU notebook (`scripts/kaggle_slice10.py`, Intel Xeon 2.2
 
 Limit: one rollout length of the loss (10 steps); other lengths are not trained. 3 seeds, two datasets of one arm type. The rows are slice 5's minus the first row of each episode (it has no previous row), so the linear and 1-step-loss numbers differ from slice 5's in the third decimal.
 
+## Slice 11: does predicting the future help a small policy?
+
+The policy of [so-arm100-il](https://github.com/AungKaung1928/so-arm100-il) maps one image and the joint state to the next 20 actions. Here the same network must also predict, during training only, what the camera (12 x 16 cells) or the joints will show 20 steps later. Task `lift:red`, 200 demonstrations, 16 training seeds per version, 100 episodes per run on scenes outside the demonstrations. The [plan and the decision rule](docs/slice11_plan.md) were written before the first run.
+
+| training loss | success, mean of 16 runs | lowest to highest run | runs below 0.25 | minus action loss only (95 % interval) |
+|---|---|---|---|---|
+| action loss only | 0.46 | 0.07 to 0.88 | 7 of 16 |  |
+| + future coarse image | 0.54 | 0.08 to 0.83 | 5 of 16 | +0.08 (-0.01 to 0.20) |
+| + future joint state | 0.50 | 0.06 to 0.78 | 5 of 16 | +0.05 (-0.02 to 0.13) |
+
+**By the rule: no difference shown.** The interval of the main comparison (future image) contains 0. That does not prove there is no effect: with this spread between seeds, a gain below about 0.2 can be missed.
+
+Two of the 16 pairs carry the +0.08: seeds 5 and 11 gain 0.62 and 0.68, the other 14 average 0.00. The extra head did learn: its validation error on the future image is 0.31 against 0.80 untrained, while the action error stays at 0.15 against 0.15.
+
+The larger effect here is the training seed: every run ends either between 0.06 and 0.21 or between 0.44 and 0.88. With 3 seeds per version, such a comparison could easily show a gain or a loss by chance.
+
+All 48 runs ran on Kaggle CPU machines (Intel Xeon 2.20 GHz, 4 cores), four notebooks of 6 to 6.5 h side by side. One task, one simulator, one loss weight, no real arm.
+
 ## Run
 
 Python 3.10+, CPU only.
@@ -264,7 +282,7 @@ cd so-arm100-world-model
 python3 -m venv .venv && . .venv/bin/activate                                       # first time only
 pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt   # first time only
 pip install --no-deps "so-arm100-il @ git+https://github.com/AungKaung1928/so-arm100-il@8860709"   # slice 11
-python -m pytest -q tests       # 52 passed; run it before the scripts below
+python -m pytest -q tests       # 53 passed; run it before the scripts below
 python scripts/slice1.py        # about 1 min, writes runs/slice1.json
 python scripts/slice2.py        # about 1.5 min, writes runs/slice2_ensemble.json
 python scripts/plot_slice2.py   # writes docs/slice2_disagreement.png
@@ -280,6 +298,7 @@ python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
 python scripts/slice5_twin.py --parquet svla_so100_stacking.parquet       # 19 s
 python scripts/slice5_twin_fit_overlap.py --stacking svla_so100_stacking.parquet --pickplace <pickplace parquet>   # about 3 min on a busy CPU
 python scripts/slice6_export.py --parquet svla_so100_stacking.parquet   # writes runs/wm_real_mlp.onnx
+python scripts/slice11.py merge --out <run files>   # table from the 48 runs; training them: kaggle/make_slice11.py
 ORT_DIR=<onnxruntime 1.30.0> scripts/slice6_cpp.sh                      # C++ check, writes runs/slice6_cpp.json
 ```
 
@@ -297,7 +316,7 @@ The slice scripts overwrite tracked files in `runs/` and `docs/`. A rerun repeat
 8. ~~shift detection from the prediction residual~~
 9. ~~sim pretraining vs real data size~~
 10. ~~rollout loss and a velocity state on real joints~~
-11. a policy that must also predict the future image or joint state: [plan and decision rule](docs/slice11_plan.md) and code are ready, not run yet
+11. ~~a policy that must also predict the future image or joint state~~
 
 ## License
 
