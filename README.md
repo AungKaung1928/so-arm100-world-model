@@ -274,7 +274,7 @@ All 48 runs ran on Kaggle CPU machines (Intel Xeon 2.20 GHz, 4 cores), four note
 
 ## Run
 
-Python 3.10+, CPU only.
+Python 3.12+ (the slice 11 package needs it), CPU only. Ubuntu 22.04 has 3.10 as `python3`: use `python3.12` in the venv line there.
 
 ```bash
 git clone https://github.com/AungKaung1928/so-arm100-world-model
