@@ -128,6 +128,33 @@ def test_map_uses_the_scales_of_the_bench_and_the_offsets_of_the_run():
     assert R.OFFSET_DEG.tolist() == json.loads((ROOT / "runs/slice5_transfer.json").read_text())["offset_deg"]
 
 
+def test_other_offsets_shift_the_angles_and_nothing_else():
+    deg = np.random.default_rng(0).normal(0, 5, (40, 6))
+    a, b = R.episode_to_sim(deg, deg), R.episode_to_sim(deg, deg, R.LIKELIER_OFFSETS["rest"])
+    shift = np.deg2rad(R.LIKELIER_OFFSETS["rest"] - R.OFFSET_DEG)
+    for x, y in ((a[0], b[0]), (a[2], b[2])):
+        np.testing.assert_allclose(y[:, :5] - x[:, :5], np.tile(shift, (len(x), 1)), atol=1e-12)
+        np.testing.assert_allclose(y[:, 5:10], x[:, 5:10], atol=1e-12)
+        np.testing.assert_allclose(y[:, 10:] - x[:, 10:], np.tile(shift, (len(x), 1)), atol=1e-12)
+    np.testing.assert_allclose(a[1], b[1], atol=1e-9)
+
+
+def test_windows_inside_the_sim_range_by_hand():
+    """No motion as the model, joints move 1 rad per row: k rows ahead the error is k rad. One row outside spoils k windows."""
+    k, n = 3, 8
+    s = np.repeat(np.arange(n, dtype=float)[:, None], 18, 1)
+    d = {"S": np.vstack([s, s]), "A": np.zeros((2 * n, 6)), "S1": np.vstack([s, s]) + 1, "ep": np.repeat([0, 1], n)}
+    d["S1"][n:] += 1                                                        # episode 1: error k + 1
+    inside = np.ones(2 * n, bool)
+    inside[n:] = False                                                      # episode 1 outside
+    w = slice5_transfer.window_errors(slice5_transfer.ZeroModel(), d, inside, k)
+    assert (w["windows_inside"], w["windows"]) == (n - k + 1, 2 * (n - k + 1))
+    np.testing.assert_allclose([w["inside"], w["outside"]], np.rad2deg([k, k + 1]))
+    inside[:] = True
+    inside[4] = False                                                       # rows 2, 3, 4 start a window that holds row 4
+    assert slice5_transfer.window_errors(slice5_transfer.ZeroModel(), d, inside, k)["windows_inside"] == 2 * (n - k + 1) - k
+
+
 def test_map_velocity_and_clipping_by_hand():
     deg = np.zeros((31, 6))                                               # 1 s at 30 fps
     deg[:, 0] = np.arange(31) * np.rad2deg(0.6) / 30                      # 0.6 rad/s

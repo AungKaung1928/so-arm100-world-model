@@ -14,18 +14,21 @@ from slice5 import ARM, load, subset
 from slice5_twin import twin
 
 FIT_EPISODES = range(10)
-PICKPLACE_OFFSETS = [-17.622, -39.892, 36.525, -54.88, -89.912]   # so-arm100-sim runs/real2sim_fit.json
+PICKPLACE_OFFSETS = {"fitted": [-17.622, -39.892, 36.525, -54.88, -89.912],   # so-arm100-sim runs/real2sim_fit.json
+                     "rest": [-17.622, -103.6, 103.4, -4.9, -89.912], "middle": [-17.622, -90.0, 85.0, 0.0, -89.912]}
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--stacking", required=True)
     ap.add_argument("--pickplace", required=True)
+    ap.add_argument("--offsets", choices=list(PICKPLACE_OFFSETS), default="fitted")
     ap.add_argument("--out", default="runs/slice5_twin_fit_overlap.json")
     a = ap.parse_args()
+    stacking_offsets = R.OFFSET_DEG if a.offsets == "fitted" else R.LIKELIER_OFFSETS[a.offsets]
     torch.set_num_threads(2)
     t0, res = time.time(), {}
-    for name, path, off in [("stacking", a.stacking, R.OFFSET_DEG), ("pickplace", a.pickplace, PICKPLACE_OFFSETS)]:
+    for name, path, off in [("stacking", a.stacking, stacking_offsets), ("pickplace", a.pickplace, PICKPLACE_OFFSETS[a.offsets])]:
         real, tw = load(path), twin(path, np.array(off))
         eps = np.unique(real["ep"])
         r = res[name] = {"fit_episodes_in_test": [], "twin MLP": {"all": [], "unseen": []}, "real MLP": {"all": [], "unseen": []}}

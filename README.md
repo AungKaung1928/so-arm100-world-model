@@ -40,7 +40,7 @@ Limit: disagreement is about 0.3-0.6x the actual error, so it ranks errors but d
 
 ## Slice 3: plan with the learned model (CEM-MPC)
 
-Goal: the scripted expert's first waypoint (pregrasp over the red cube) as a joint target, 40 control steps, success = end effector within 2 cm. CEM over 8 steps (64 samples, 8 elites, 3 iterations) on the slice-2 ensemble mean or on the linear model, replanned every step. 20 test episodes (env seeds 2000-2019), 3 planner seeds. Numbers in `runs/slice3_mpc.json` (`python scripts/slice3.py`, 111 s, 4 threads).
+Goal: the scripted expert's first waypoint (pregrasp over the red cube) as a joint target, 40 control steps, success = end effector within 2 cm. CEM over 8 steps (64 samples, 8 elites, 3 iterations) on the slice-2 ensemble mean or on the linear model, replanned every step. 20 test episodes (env seeds 2000-2019), 3 planner seeds. The waypoint comes from the cube's true position, and the planner reads the exact joint state, without noise. Numbers in `runs/slice3_mpc.json` (`python scripts/slice3.py`, 111 s, 4 threads).
 
 | controller | success | median end-effector error | worst | planning time |
 |---|---|---|---|---|
@@ -84,23 +84,26 @@ Data: the public LeRobot dataset `lerobot/svla_so100_stacking` (one parquet file
 
 ### Sim-trained models on the real joints
 
-`so_arm100_wm/real.py` maps the real log into the sim model's format: degrees to radians with the zero offsets so-arm100-sim fitted on this dataset (`runs/real2sim_transfer.json`; LeRobot zeros are per calibration), 30 fps resampled to 20 Hz, absolute targets turned into delta actions (2.7 % of real action entries exceed the sim's 1 rad/s limit and are clipped), gripper columns held at the sim mean. `tests/test_real_map.py` checks units, timing and that state target + action gives the next target. Same 12 real test episodes per seed as above, error on the 5 arm joints at 20 Hz. Numbers in `runs/slice5_transfer.json` (`python scripts/slice5_transfer.py --parquet <file>`, 2 threads, 76 s in the first run, 477 s in the rerun of 2026-12-27 on a busy CPU).
+`so_arm100_wm/real.py` maps the real log into the sim model's format: degrees to radians with one zero offset per joint, 30 fps resampled to 20 Hz, absolute targets turned into delta actions (2.7 % of real action entries exceed the sim's 1 rad/s limit and are clipped), gripper columns held at the sim mean. `tests/test_real_map.py` checks units, timing and that state target + action gives the next target. Same 12 real test episodes per seed as above, error on the 5 arm joints at 20 Hz. Numbers in `runs/slice5_transfer_rest.json` and `runs/slice5_transfer_middle.json` (`python scripts/slice5_transfer.py --parquet <file> --offsets rest`, 1 thread, 77 to 94 s), and `runs/slice5_transfer.json` for the fitted offsets.
 
-| model | 1-step RMSE (deg) | 10-step RMSE (deg) |
-|---|---|---|
-| zero (s' = s) | 0.931 ± 0.005 | 8.699 ± 0.031 |
-| sim-trained linear | 0.327 ± 0.004 | 5.904 ± 0.073 |
-| sim-trained MLP | 0.771 ± 0.095 | 13.190 ± 2.825 |
-| real-trained linear | 0.152 ± 0.003 | 1.389 ± 0.018 |
-| real-trained MLP | 0.146 ± 0.004 | 1.013 ± 0.069 |
+**Correction (2026-12-31): a conclusion is reversed.** Until this date this section said that the sim-trained MLP is worse than predicting no motion at 10 steps (13.19 vs 8.70 deg) and that the best model in sim is the worst on the real arm. The joint zero offsets caused that: they had been fitted by tracking error only, and the videos of the recordings contradict them ([so-arm100-sim](https://github.com/AungKaung1928/so-arm100-sim), docs/DETAILS.md, correction 2026-12-31). With either of the two offset sets that agree with the videos, the sim-trained MLP is 62 % or 64 % below no motion (3.30 and 3.14 vs 8.70 deg), in all 3 seeds. `rest` takes the start pose of the recordings as the folded rest pose, `middle` takes degree zero as the middle of each joint range. Which of the two is right is open.
 
-**Correction (2026-12-27).** Until this date the 1-step errors in this table were too low: 0.096 deg for the real-trained linear model and 0.095 for the MLP. The joint velocity in the state was a central difference, so it held the next position, the value the model has to predict. It is now a backward difference that uses past samples only, and the table is rerun. The sim-trained models moved less at 1 step (0.306 to 0.327 and 0.758 to 0.771), every 10-step error moved by less than 0.03 deg, and no conclusion changed. No other table uses this velocity.
+| model | fitted offsets, 1-step / 10-step (contradicted) | `rest` offsets, 1-step / 10-step | `middle` offsets, 1-step / 10-step |
+|---|---|---|---|
+| zero (s' = s) | 0.931 ± 0.005 / 8.699 ± 0.031 | 0.931 ± 0.005 / 8.699 ± 0.031 | 0.931 ± 0.005 / 8.699 ± 0.031 |
+| sim-trained linear | 0.327 ± 0.004 / 5.904 ± 0.073 | 0.186 ± 0.004 / 2.204 ± 0.046 | 0.184 ± 0.003 / 2.159 ± 0.043 |
+| sim-trained MLP | 0.771 ± 0.095 / 13.190 ± 2.825 | 0.231 ± 0.010 / 3.297 ± 0.214 | 0.223 ± 0.005 / 3.141 ± 0.125 |
+| real-trained linear | 0.152 ± 0.003 / 1.389 ± 0.018 | 0.152 ± 0.003 / 1.389 ± 0.018 | 0.152 ± 0.003 / 1.389 ± 0.018 |
+| real-trained MLP | 0.146 ± 0.004 / 1.013 ± 0.069 | 0.146 ± 0.004 / 1.013 ± 0.069 | 0.146 ± 0.004 / 1.013 ± 0.069 |
 
-- The sim-trained MLP is worse than predicting no motion at 10 steps (13.19 vs 8.70 deg), with a large spread across seeds. The best model in sim is the worst on the real arm.
-- The sim-trained linear model transfers in part: 32 % below no motion at 10 steps, still 4x the real-trained linear error.
+**Correction (2026-12-27).** Until this date the 1-step errors in this table were too low: 0.096 deg for the real-trained linear model and 0.095 for the MLP. The joint velocity in the state was a central difference, so it held the next position, the value the model has to predict. It is now a backward difference that uses past samples only, and the table is rerun. The sim-trained models moved less at 1 step (0.306 to 0.327 and 0.758 to 0.771, fitted offsets), every 10-step error moved by less than 0.03 deg, and no conclusion changed. No other table uses this velocity.
+
+- Both sim-trained models transfer in part. At 10 steps the MLP is at 3.3x and 3.1x the error of the real-trained MLP (`rest`, `middle`).
+- The sim ranking does not carry over: the sim-trained linear model is better than the sim-trained MLP with both sets, in all 3 seeds (2.20 and 2.16 deg).
 - Trained on real data in this format (20 Hz, joint velocities and the commanded target in the state), the MLP is 27 % below linear at 10 steps in all 3 seeds, unlike in the 30 fps table above, whose state has joint positions only. Which of the differences matters was not tested.
-- Coverage: no real row has all 5 arm joints inside the sim training range (1st-99th percentile of the scripted episodes). Wrist flex is never inside: real -55.5 to -3.8 deg vs sim 56.4 to 92.4 deg; shoulder lift is inside on 34 % of rows. So the MLP is extrapolating everywhere, and this data cannot separate a coverage gap from a physics gap.
-- Not tested yet: whether the wrist flex sign or offset is wrong (offsets for joints 1 and 2 sit at the fit bound in so-arm100-sim).
+- Coverage: 25 % (`rest`) and 28 % (`middle`) of the real rows have all 5 arm joints inside the sim training range (1st-99th percentile of the scripted episodes). With the fitted offsets it was 0 %.
+- Coverage is not the whole gap: over 10-step windows that stay inside that range, the sim-trained MLP is still at 2.19 to 2.96 deg, 2.6 to 3.2 times the real-trained MLP on the same windows (2 offset sets x 3 seeds). "Inside" looks at joint positions only, not at velocities or commands. What causes the rest is not shown.
+- Not tested: the sign of the shoulder pan joint, which is probably opposite to the one used here (so-arm100-sim, same correction).
 
 ### Coverage or physics? A MuJoCo twin of the real episodes
 
@@ -111,12 +114,13 @@ Data: the public LeRobot dataset `lerobot/svla_so100_stacking` (one parquet file
 | MuJoCo twin, linear | 0.254 ± 0.017 | 0.851 ± 0.031 |
 | MuJoCo twin, MLP | 0.202 ± 0.014 | 0.770 ± 0.010 |
 
-- With the real state range covered, the sim-trained MLP is 10 % above the real-trained one at 10 steps (0.770 vs 0.700 deg), down from worse than no motion. Most of the sim-to-real failure above was coverage, not physics.
+- With the real state range covered, the sim-trained MLP is 10 % above the real-trained one at 10 steps (0.770 vs 0.700 deg).
+- **Correction (2026-12-31):** the sentence "Most of the sim-to-real failure above was coverage, not physics" is withdrawn. The failure came from the contradicted offsets, and inside the covered range a gap stays (see above). The twin itself hardly depends on the offsets: with the `rest` and `middle` sets the twin MLP is at 0.757 and 0.759 deg, the twin linear model at 0.950 and 0.934 (`--offsets`, `runs/slice5_twin_rest.json`, `runs/slice5_twin_middle.json`; servo values unchanged).
 - The fitted sim still differs from the real arm: twin and real states differ by 0.80 deg RMSE over whole episodes, and the 1-step error is 18 % higher than real-trained.
 
-Limit: one real dataset, one task, offsets from a fit with two joints at their bound.
+Limit: one real dataset, one task. The table uses the fitted offsets.
 
-Limit, added 2026-12-27: the zero offsets were fitted on episodes 0-9 of each dataset, the servo parameters on episodes 0-9 of the pick-place one, and 1 to 4 of the 12 test episodes per seed are among them. Scored only on the test episodes the fit never saw, the twin-trained and the real-trained MLP are at 0.734 vs 0.657 deg on stacking (12 % above) and 0.690 vs 0.571 deg on pick-place (21 % above) at 10 steps, so the gap does not come from those episodes (`scripts/slice5_twin_fit_overlap.py`, `runs/slice5_twin_fit_overlap.json`).
+Limit, added 2026-12-27: the zero offsets were fitted on episodes 0-9 of each dataset, the servo parameters on episodes 0-9 of the pick-place one, and 1 to 4 of the 12 test episodes per seed are among them. Scored only on the test episodes the fit never saw, the twin-trained and the real-trained MLP are at 0.734 vs 0.657 deg on stacking (12 % above) and 0.690 vs 0.571 deg on pick-place (21 % above) at 10 steps, so the gap does not come from those episodes (`scripts/slice5_twin_fit_overlap.py`, `runs/slice5_twin_fit_overlap.json`). With the `rest` and `middle` offsets the twin-trained MLP is at 0.715 and 0.721 deg on stacking and 0.682 and 0.661 on pick-place, still above the real-trained one (2026-12-31).
 
 ### Second dataset: `svla_so100_pickplace`
 
@@ -132,6 +136,7 @@ Same scripts on `lerobot/svla_so100_pickplace` (19,581 transitions, 50 episodes)
 
 - The twin-trained MLP is 20 % above the real-trained one at 10 steps, a larger gap than on stacking.
 - The linear model is the better one here. At 1 step it is slightly better than the MLP here (0.166 vs 0.173 deg); at 10 steps the MLP is 33 % above it (0.553 vs 0.415 deg), in all 3 seeds. The twin-trained models rank the same way.
+- With the `rest` and `middle` offsets (added 2026-12-31) the twin MLP is at 0.657 and 0.637 deg at 10 steps, the twin linear model at 0.601 and 0.587: same ranking, still above the real-trained models (`runs/slice5_twin_pickplace_rest.json`, `runs/slice5_twin_pickplace_middle.json`).
 - Twin and real states differ by 0.49 deg RMSE, lower than on stacking, but the servo parameters were fitted on 10 of these episodes, so this number is partly in-sample.
 
 ## Slice 6: the real-data model in C++ (ONNX Runtime)
@@ -194,13 +199,23 @@ Slice 7's ensembles never flagged the friction change, but their prediction erro
 
 | real episodes N | 10-step RMSE from scratch (deg) | 10-step RMSE twin + fine-tune (deg) |
 |---|---|---|
-| 0 (twin only) | - | 0.770 ± 0.010 |
+| 0 (twin only, from the commands of all 43 training episodes) | - | 0.770 ± 0.010 |
 | 2 | 6.501 ± 1.638 | 3.208 ± 0.676 |
 | 5 | 1.515 ± 0.342 | 1.294 ± 0.248 |
 | 10 | 0.993 ± 0.138 | 0.985 ± 0.108 |
 | 43 | 0.673 ± 0.023 | 0.613 ± 0.021 |
 
-- The twin model with no real data (0.770) beats a model trained from scratch on 10 real episodes (0.993).
+**Correction (2026-12-31): a conclusion is withdrawn.** This section said that the twin model with no real data (0.770) beats a model trained from scratch on 10 real episodes (0.993). The twin is not without real data: it needs the recorded commands, the first state and the gripper readings of the real episodes it replays, here all 43 training episodes, and its offsets and servo values were fitted on real episodes too. The fair comparison gives both the same N episodes (`scripts/slice9_same_episodes.py`, 3,000 gradient steps each, 10-step RMSE in deg, `runs/slice9_same_episodes_*.json`):
+
+| real episodes N | from scratch on the real states | twin of the same N, fitted offsets | twin, `rest` | twin, `middle` |
+|---|---|---|---|---|
+| 2 | 6.501 ± 1.638 | 7.890 ± 0.754 | 7.958 ± 0.696 | 7.856 ± 0.724 |
+| 5 | 1.515 ± 0.342 | 1.201 ± 0.228 | 1.206 ± 0.232 | 1.199 ± 0.225 |
+| 10 | 0.993 ± 0.138 | 0.994 ± 0.106 | 0.983 ± 0.103 | 0.986 ± 0.106 |
+| 43 | 0.673 ± 0.023 | 0.738 ± 0.016 | 0.748 ± 0.015 | 0.740 ± 0.017 |
+
+- With the same episodes the twin gives no steady gain, and this does not depend on the offset set: worse at N = 2 and at N = 43 (all 3 seeds), better at N = 5 (all 3 seeds), level at N = 10 (better in 1 of 3 seeds).
+- What the first row of the table above does show: commands, first states and gripper readings of 43 episodes, replayed in the simulator, train a better model than full recordings of 10 episodes.
 - Fine-tuning on 2, 5 or 10 episodes makes it worse than not fine-tuning: 3,000 steps on a few episodes overfit them. With a 10x smaller fine-tune learning rate (1e-4, `--ft-lr 1e-4`, `runs/slice9_finetune_lr1e-4.json`) the damage shrinks (1.542 / 0.954 / 0.758 for N = 2 / 5 / 10) but only ties the twin alone at N = 10 (0.758 vs 0.770, inside the seed spread) and stays worse at N = 2 and 5, and at N = 43 it is worse (0.665). Fine-tuning only the output layer (`--last-only`, `runs/slice9_finetune_last_layer.json`, lr 1e-3): 1.440 / 0.874 / 0.746 for N = 2 / 5 / 10, so still worse than the twin alone at 2 and 5 and level with it at 10 (± 0.031 across seeds); 0.666 at N = 43. With 300 instead of 3,000 steps (`--steps 300`, `runs/slice9_finetune_300steps.json`): 1.382 / 0.917 / 0.767 for N = 2 / 5 / 10. None of the three variants beats the twin alone by more than the seed spread with 10 or fewer real episodes.
 - With all 43 training episodes fine-tuning is best: 0.613 vs 0.673 from scratch (9 % lower). From scratch on 43 episodes is below slice 5's 0.700 because it gets more gradient steps than slice 5's 30 epochs.
 - Compared with slice 5's linear model on the same 43 episodes (0.647), the MLP from scratch is worse and the fine-tuned one is 5 % better, in 2 of 3 seeds.
@@ -282,7 +297,7 @@ cd so-arm100-world-model
 python3 -m venv .venv && . .venv/bin/activate                                       # first time only
 pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt   # first time only
 pip install --no-deps "so-arm100-il @ git+https://github.com/AungKaung1928/so-arm100-il@8860709"   # slice 11
-python -m pytest -q tests       # 78 passed; run it before the scripts below
+python -m pytest -q tests       # 83 passed; run it before the scripts below
 python scripts/slice1.py        # about 1 min, writes runs/slice1.json
 python scripts/slice2.py        # about 1.5 min, writes runs/slice2_ensemble.json
 python scripts/plot_slice2.py   # writes docs/slice2_disagreement.png
@@ -292,9 +307,11 @@ python scripts/slice7.py --epochs 30   # about 4 min, writes runs/slice7_dr_ense
 python scripts/slice8.py        # about 1.5 min, writes runs/slice8_residual_detector.json
 python scripts/slice8_real.py --stacking svla_so100_stacking.parquet --pickplace svla_so100_pickplace.parquet
 python scripts/slice9_finetune.py --parquet svla_so100_stacking.parquet   # 10 to 25 min: 609 s with 2 threads on a busy laptop, 1523 s in the tracked run
+for o in fitted rest middle; do python scripts/slice9_same_episodes.py --parquet svla_so100_stacking.parquet --offsets $o; done   # about 9 min
 python scripts/slice10_rollout.py --parquet svla_so100_stacking.parquet --eval-k 10 30 60 --out runs/slice10_horizon.json   # an estimated 28 CPU-minutes; ran on Kaggle (scripts/kaggle_slice10.py)
 python scripts/slice5.py --parquet svla_so100_stacking.parquet   # 15 s, needs the dataset file
 python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
+for o in rest middle; do python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet --threads 1 --offsets $o --out runs/slice5_transfer_$o.json; done   # about 3 min
 python scripts/slice5_twin.py --parquet svla_so100_stacking.parquet       # 19 s
 python scripts/slice5_twin_fit_overlap.py --stacking svla_so100_stacking.parquet --pickplace svla_so100_pickplace.parquet   # about 3 min on a busy CPU
 python scripts/slice6_export.py --parquet svla_so100_stacking.parquet   # writes runs/wm_real_mlp.onnx

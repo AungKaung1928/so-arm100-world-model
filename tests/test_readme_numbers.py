@@ -1,8 +1,11 @@
 """README numbers (slice 1-4 sections) must match runs/*.json."""
-import json, pathlib
+import json, pathlib, sys
 import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+from so_arm100_wm import real as R  # noqa: E402
+from slice5_twin_fit_overlap import PICKPLACE_OFFSETS  # noqa: E402
 
 
 def test_readme_slice2_matches_json():
@@ -99,34 +102,72 @@ def test_readme_slice5_matches_json():
     assert all(len(set(t)) == d["args"]["test_eps"] for t in d["test_episodes"])
 
 
+OFFSET_SETS = ("rest", "middle")      # so_arm100_wm.real.LIKELIER_OFFSETS
+
+
+def _run(name):
+    return json.loads((ROOT / f"runs/{name}.json").read_text())
+
+
 def test_readme_slice5_transfer_matches_json():
-    d = json.loads((ROOT / "runs/slice5_transfer.json").read_text())
+    runs = [_run("slice5_transfer")] + [_run(f"slice5_transfer_{o}") for o in OFFSET_SETS]
     readme = (ROOT / "README.md").read_text()
-    r = d["results"]
     f = lambda v: f"{np.mean(v):.3f} ± {np.std(v):.3f}"
     for name, label in [("zero", "zero (s' = s)"), ("sim linear", "sim-trained linear"),
                         ("sim MLP", "sim-trained MLP"), ("real linear", "real-trained linear"),
                         ("real MLP", "real-trained MLP")]:
-        w = f"| {label} | {f(r[name]['one_step'])} | {f(r[name]['k10'])} |"
+        cells = [d["results"][name] for d in runs]
+        w = f"| {label} | " + " | ".join(f"{f(c['one_step'])} / {f(c['k10'])}" for c in cells) + " |"
         assert w in readme, w
-    k = lambda n: np.mean(r[n]["k10"])
-    assert k("sim MLP") > k("zero")
-    assert f"({k('sim MLP'):.2f} vs {k('zero'):.2f} deg)" in readme
-    assert f"{round(100 * (1 - k('sim linear') / k('zero')))} % below no motion" in readme
-    assert f"still {round(k('sim linear') / k('real linear'))}x the real-trained" in readme
-    assert f"{100 * d['real_action_clipped_frac']:.1f} % of real action entries" in readme
-    assert (np.array(r["real MLP"]["k10"]) < r["real linear"]["k10"]).all()
-    assert f"the MLP is {100 * (1 - k('real MLP') / k('real linear')):.0f} % below linear at 10 steps in all 3 seeds" in readme
+    k = lambda d, n: np.mean(d["results"][n]["k10"])
+    old, new = runs[0], runs[1:]
+    assert f"({k(old, 'sim MLP'):.2f} vs {k(old, 'zero'):.2f} deg) and that the best model in sim is the worst" in readme
+    below = [round(100 * (1 - k(d, "sim MLP") / k(d, "zero"))) for d in new]
+    assert f"the sim-trained MLP is {below[0]} % or {below[1]} % below no motion ({k(new[0], 'sim MLP'):.2f} and " \
+           f"{k(new[1], 'sim MLP'):.2f} vs {k(new[0], 'zero'):.2f} deg), in all 3 seeds" in readme
+    for d in new:
+        r = {n: np.array(v["k10"]) for n, v in d["results"].items()}
+        assert (r["sim MLP"] < r["zero"]).all() and (r["sim linear"] < r["sim MLP"]).all()
+        assert (r["real MLP"] < r["real linear"]).all()
+    assert "at {:.1f}x and {:.1f}x the error of the real-trained MLP".format(*(k(d, "sim MLP") / k(d, "real MLP") for d in new)) in readme
+    assert "({:.2f} and {:.2f} deg)".format(*(k(d, "sim linear") for d in new)) in readme
+    assert f"{100 * old['real_action_clipped_frac']:.1f} % of real action entries" in readme
+    assert f"the MLP is {100 * (1 - k(old, 'real MLP') / k(old, 'real linear')):.0f} % below linear at 10 steps in all 3 seeds" in readme
 
 
 def test_readme_slice5_coverage_matches_json():
-    c = json.loads((ROOT / "runs/slice5_transfer.json").read_text())["coverage"]
     readme = (ROOT / "README.md").read_text()
-    assert c["real_rows_inside_all"] == 0.0 and "no real row has all 5 arm joints inside" in readme
-    lo, hi = c["real_q_p1_p99_deg"], c["sim_q_p1_p99_deg"]
-    assert c["real_rows_inside_per_joint"][3] == 0.0
-    assert f"real {lo[0][3]} to {lo[1][3]} deg vs sim {hi[0][3]} to {hi[1][3]} deg" in readme
-    assert f"inside on {round(100 * c['real_rows_inside_per_joint'][1])} % of rows" in readme
+    assert _run("slice5_transfer")["coverage"]["real_rows_inside_all"] == 0.0 and "With the fitted offsets it was 0 %" in readme
+    new = [_run(f"slice5_transfer_{o}") for o in OFFSET_SETS]
+    assert "- Coverage: {:.0f} % (`rest`) and {:.0f} % (`middle`) of the real rows".format(
+        *(100 * d["coverage"]["real_rows_inside_all"] for d in new)) in readme
+    sim, real = ([w["inside"] for d in new for w in d["k10_inside_outside_sim_range"][n]] for n in ("sim MLP", "real MLP"))
+    ratio = np.array(sim) / real
+    assert (f"still at {min(sim):.2f} to {max(sim):.2f} deg, {ratio.min():.1f} to {ratio.max():.1f} times the real-trained MLP "
+            "on the same windows (2 offset sets x 3 seeds)") in readme
+
+
+def test_readme_other_offsets_of_the_twin_match_json():
+    readme = (ROOT / "README.md").read_text()
+    k = lambda d, n: f"{np.mean(d['results'][n]['k10']):.3f}"
+    for name, linear in [("slice5_twin", "the twin linear model"), ("slice5_twin_pickplace", "the twin linear model")]:
+        a, b = (_run(f"{name}_{o}") for o in OFFSET_SETS)
+        assert f"the twin MLP is at {k(a, 'twin MLP')} and {k(b, 'twin MLP')} deg" in readme
+        assert f"{linear} at {k(a, 'twin linear')} and {k(b, 'twin linear')}" in readme
+        assert a["fitted"] == b["fitted"] == _run(name)["fitted"]                       # only the offsets differ
+    o = [_run(f"slice5_twin_fit_overlap_{x}")["results"] for x in OFFSET_SETS]
+    u = lambda r, d, n="twin MLP": np.mean(r[d][n]["unseen"])
+    assert (f"at {u(o[0], 'stacking'):.3f} and {u(o[1], 'stacking'):.3f} deg on stacking and {u(o[0], 'pickplace'):.3f} and "
+            f"{u(o[1], 'pickplace'):.3f} on pick-place") in readme
+    assert all(u(r, d) > u(r, d, "real MLP") for r in o for d in r)
+
+
+def test_offset_sets_of_the_run_files():
+    for o in OFFSET_SETS:
+        want = R.LIKELIER_OFFSETS[o].tolist()
+        for name in ("slice5_transfer", "slice5_twin", "slice9_same_episodes"):
+            assert _run(f"{name}_{o}")["offset_deg"] == want
+        assert _run(f"slice5_twin_pickplace_{o}")["offset_deg"] == PICKPLACE_OFFSETS[o]
 
 
 def test_readme_slice5_twin_matches_json():
@@ -262,13 +303,13 @@ def test_readme_slice9_matches_json():
     readme = (ROOT / "README.md").read_text()
     R = d["results"]
     f = lambda v: f"{np.mean(v):.3f} ± {np.std(v):.3f}"
-    assert f"| 0 (twin only) | - | {f(R['twin_only']['k10'])} |" in readme
+    assert f"| 0 (twin only, from the commands of all 43 training episodes) | - | {f(R['twin_only']['k10'])} |" in readme
     for n in ["2", "5", "10", "43"]:
         w = f"| {n} | {f(R['scratch'][n]['k10'])} | {f(R['twin_finetuned'][n]['k10'])} |"
         assert w in readme, w
     k = lambda name, n: np.mean(R[name][n]["k10"])
     t = np.mean(R["twin_only"]["k10"])
-    assert t < k("scratch", "10")  # twin with no real data beats scratch on 10
+    assert t < k("scratch", "10")  # the twin of 43 episodes' commands, not a model without real data
     assert all(k("twin_finetuned", n) > t for n in ["2", "5", "10"])  # fine-tuning on few episodes hurts
     assert k("twin_finetuned", "43") < k("scratch", "43")
     assert f"({round(100 * (1 - k('twin_finetuned', '43') / k('scratch', '43')))} % lower)" in readme
@@ -277,6 +318,21 @@ def test_readme_slice9_matches_json():
     assert k("scratch", "43") > np.mean(lin)
     assert (f"on the same 43 episodes ({np.mean(lin):.3f}), the MLP from scratch is worse and the fine-tuned one is "
             f"{100 * (1 - np.mean(ft) / np.mean(lin)):.0f} % better, in {(np.array(ft) < lin).sum()} of 3 seeds") in readme
+
+
+def test_readme_slice9_same_episodes_matches_json():
+    readme = (ROOT / "README.md").read_text()
+    runs = [_run(f"slice9_same_episodes_{o}")["results"] for o in ("fitted", *OFFSET_SETS)]
+    f = lambda v: f"{np.mean(v):.3f} ± {np.std(v):.3f}"
+    old = _run("slice9_finetune")["results"]
+    for n, wins in [("2", 0), ("5", 3), ("10", 1), ("43", 0)]:       # seeds in which the twin is better, as the text says
+        scratch = runs[0]["scratch"][n]
+        assert np.allclose(scratch, old["scratch"][n]["k10"])        # the same models as in slice 9
+        w = f"| {n} | {f(scratch)} | " + " | ".join(f(r["twin_same_episodes"][n]) for r in runs) + " |"
+        assert w in readme, w
+        for r in runs:
+            assert (np.array(r["twin_same_episodes"][n]) < r["scratch"][n]).sum() == wins
+    assert "worse at N = 2 and at N = 43 (all 3 seeds), better at N = 5 (all 3 seeds), level at N = 10 (better in 1 of 3 seeds)" in readme
 
 
 def test_readme_slice9_lr_matches_json():
@@ -362,8 +418,8 @@ def test_readme_finding_sentences_match_json():
     s9 = load("slice9_finetune")["results"]
     k = lambda name, n: np.mean(s9[name][n]["k10"])
     mlp5 = np.mean(load("slice5_real")["results"]["mlp"]["k10"])
-    want += [f"with no real data ({np.mean(s9['twin_only']['k10']):.3f}) beats a model trained from scratch on 10 real "
-             f"episodes ({k('scratch', '10'):.3f})",
+    want += [f"the twin model with no real data ({np.mean(s9['twin_only']['k10']):.3f}) beats a model trained from scratch on 10 "
+             f"real episodes ({k('scratch', '10'):.3f}). The twin is not without real data",
              f"fine-tuning is best: {k('twin_finetuned', '43'):.3f} vs {k('scratch', '43'):.3f} from scratch",
              f"is below slice 5's {mlp5:.3f}"]
     offsets = load("slice5_twin_pickplace")["offset_deg"]
