@@ -290,19 +290,28 @@ python scripts/slice3.py        # about 2 min, writes runs/slice3_mpc.json
 python scripts/slice4.py        # about 5 min, writes runs/slice4_friction.json
 python scripts/slice7.py --epochs 30   # about 4 min, writes runs/slice7_dr_ensemble.json
 python scripts/slice8.py        # about 1.5 min, writes runs/slice8_residual_detector.json
-python scripts/slice8_real.py --stacking svla_so100_stacking.parquet --pickplace <pickplace parquet>
+python scripts/slice8_real.py --stacking svla_so100_stacking.parquet --pickplace svla_so100_pickplace.parquet
 python scripts/slice9_finetune.py --parquet svla_so100_stacking.parquet   # about 3 min
 python scripts/slice10_rollout.py --parquet svla_so100_stacking.parquet --eval-k 10 30 60 --out runs/slice10_horizon.json   # an estimated 28 CPU-minutes; ran on Kaggle (scripts/kaggle_slice10.py)
 python scripts/slice5.py --parquet svla_so100_stacking.parquet   # 15 s, needs the dataset file
 python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
 python scripts/slice5_twin.py --parquet svla_so100_stacking.parquet       # 19 s
-python scripts/slice5_twin_fit_overlap.py --stacking svla_so100_stacking.parquet --pickplace <pickplace parquet>   # about 3 min on a busy CPU
+python scripts/slice5_twin_fit_overlap.py --stacking svla_so100_stacking.parquet --pickplace svla_so100_pickplace.parquet   # about 3 min on a busy CPU
 python scripts/slice6_export.py --parquet svla_so100_stacking.parquet   # writes runs/wm_real_mlp.onnx
 python scripts/slice11.py merge --out <run files>   # table from the 48 runs; training them: kaggle/make_slice11.py
 ORT_DIR=<onnxruntime 1.30.0> scripts/slice6_cpp.sh                      # C++ check, writes runs/slice6_cpp.json
 ```
 
 The slice scripts overwrite tracked files in `runs/` and `docs/`. A rerun repeats every result number; the timing fields (`wall_s`, `ms_per_step`) change with the machine, and two README tests then fail because they compare the text with those files. `git checkout runs docs` restores the tracked files (it drops every uncommitted change there).
+
+The commands with a `.parquet` file need two files of real SO-100 joints (LeRobot, Apache-2.0, 1 MB together). Download them into the repo folder first:
+
+```bash
+curl -fL -o svla_so100_stacking.parquet https://huggingface.co/datasets/lerobot/svla_so100_stacking/resolve/933bcc61148b1b560d1a13753b47eac54a085561/data/chunk-000/file-000.parquet
+curl -fL -o svla_so100_pickplace.parquet https://huggingface.co/datasets/lerobot/svla_so100_pickplace/resolve/728583b5eaf9e739a7f119e2def466fa1d552402/data/chunk-000/file-000.parquet
+echo "d0e5798df848e8b1eeaddf87054cff2e44a7afa7775a6d4d6dc9a41ba474ed6a  svla_so100_stacking.parquet
+e74b2786f24bc5bb8d9e6b82f5f16cc4ae921fcaf42cabdcb9bf939ca78767e1  svla_so100_pickplace.parquet" | sha256sum -c
+```
 
 ## Next slices
 

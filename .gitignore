@@ -5,3 +5,4 @@ __pycache__/
 runs/*
 !runs/*.json
 cpp/build/
+*.parquet
