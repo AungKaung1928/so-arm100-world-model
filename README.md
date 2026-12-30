@@ -291,7 +291,7 @@ python scripts/slice4.py        # about 5 min, writes runs/slice4_friction.json
 python scripts/slice7.py --epochs 30   # about 4 min, writes runs/slice7_dr_ensemble.json
 python scripts/slice8.py        # about 1.5 min, writes runs/slice8_residual_detector.json
 python scripts/slice8_real.py --stacking svla_so100_stacking.parquet --pickplace svla_so100_pickplace.parquet
-python scripts/slice9_finetune.py --parquet svla_so100_stacking.parquet   # about 3 min
+python scripts/slice9_finetune.py --parquet svla_so100_stacking.parquet   # 10 to 25 min: 609 s with 2 threads on a busy laptop, 1523 s in the tracked run
 python scripts/slice10_rollout.py --parquet svla_so100_stacking.parquet --eval-k 10 30 60 --out runs/slice10_horizon.json   # an estimated 28 CPU-minutes; ran on Kaggle (scripts/kaggle_slice10.py)
 python scripts/slice5.py --parquet svla_so100_stacking.parquet   # 15 s, needs the dataset file
 python scripts/slice5_transfer.py --parquet svla_so100_stacking.parquet   # 76 s
