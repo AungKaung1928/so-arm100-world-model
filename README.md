@@ -116,6 +116,7 @@ Data: the public LeRobot dataset `lerobot/svla_so100_stacking` (one parquet file
 
 - With the real state range covered, the sim-trained MLP is 10 % above the real-trained one at 10 steps (0.770 vs 0.700 deg).
 - **Correction (2026-12-31):** the sentence "Most of the sim-to-real failure above was coverage, not physics" is withdrawn. The failure came from the contradicted offsets, and inside the covered range a gap stays (see above). The twin itself hardly depends on the offsets: with the `rest` and `middle` sets the twin MLP is at 0.757 and 0.759 deg, the twin linear model at 0.950 and 0.934 (`--offsets`, `runs/slice5_twin_rest.json`, `runs/slice5_twin_middle.json`; servo values unchanged).
+- **Servo refit (2026-12-31):** with the `middle` offsets, their own servo fit and the corrected joint signs (so-arm100-sim `runs/zero_offsets_fit.json`), the twin is closer to the real arm: 0.58 deg RMSE instead of 0.89. The models trained on it stay above the real-trained ones at 10 steps: MLP 0.758 vs 0.700 deg, linear 0.696 vs 0.647. The servo was fitted on episodes 0-9, so the RMSE is partly in-sample (`--fit`, `runs/slice5_twin_middle_servo.json`).
 - The fitted sim still differs from the real arm: twin and real states differ by 0.80 deg RMSE over whole episodes, and the 1-step error is 18 % higher than real-trained.
 
 Limit: one real dataset, one task. The table uses the fitted offsets.
@@ -137,6 +138,7 @@ Same scripts on `lerobot/svla_so100_pickplace` (19,581 transitions, 50 episodes)
 - The twin-trained MLP is 20 % above the real-trained one at 10 steps, a larger gap than on stacking.
 - The linear model is the better one here. At 1 step it is slightly better than the MLP here (0.166 vs 0.173 deg); at 10 steps the MLP is 33 % above it (0.553 vs 0.415 deg), in all 3 seeds. The twin-trained models rank the same way.
 - With the `rest` and `middle` offsets (added 2026-12-31) the twin MLP is at 0.657 and 0.637 deg at 10 steps, the twin linear model at 0.601 and 0.587: same ranking, still above the real-trained models (`runs/slice5_twin_pickplace_rest.json`, `runs/slice5_twin_pickplace_middle.json`).
+- With the `middle` servo refit and signs as well (2026-12-31): 0.44 deg RMSE instead of 0.55, twin MLP 0.608 and twin linear 0.482 deg at 10 steps, still above the real-trained models (`runs/slice5_twin_pickplace_middle_servo.json`).
 - Twin and real states differ by 0.49 deg RMSE, lower than on stacking, but the servo parameters were fitted on 10 of these episodes, so this number is partly in-sample.
 
 ## Slice 6: the real-data model in C++ (ONNX Runtime)
@@ -297,7 +299,7 @@ cd so-arm100-world-model
 python3 -m venv .venv && . .venv/bin/activate                                       # first time only
 pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt   # first time only
 pip install --no-deps "so-arm100-il @ git+https://github.com/AungKaung1928/so-arm100-il@8860709"   # slice 11
-python -m pytest -q tests       # 83 passed; run it before the scripts below
+python -m pytest -q tests       # 85 passed; run it before the scripts below
 python scripts/slice1.py        # about 1 min, writes runs/slice1.json
 python scripts/slice2.py        # about 1.5 min, writes runs/slice2_ensemble.json
 python scripts/plot_slice2.py   # writes docs/slice2_disagreement.png

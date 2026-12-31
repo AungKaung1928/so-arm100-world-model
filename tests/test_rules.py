@@ -253,6 +253,12 @@ def test_twin_rows_pair_a_state_with_the_command_of_the_same_frame(tmp_path, mon
     assert len(d["S"]) == 39 + 34 and np.allclose(d["S"][:, :5], d["A"][:, :5]) and np.allclose(d["S1"][:, :5] - d["S"][:, :5], 1)
 
 
+def test_twin_undoes_offset_and_sign(tmp_path, monkeypatch):
+    monkeypatch.setattr(slice5_twin.RR, "replay", lambda model, cmd, q0: cmd)
+    d = slice5_twin.twin(_parquet(tmp_path), R.OFFSET_DEG, sign=np.array([-1.0, 1, 1, 1, -1]))
+    assert np.allclose(d["S"][:, :5], d["A"][:, :5])                       # recorded units again
+
+
 def test_real_rows_in_the_sim_format_keep_the_column_order(tmp_path):
     d, clipped = slice5_transfer.real_sim_format(_parquet(tmp_path, (40, 35, 20)), 7.0, 8.0)
     assert np.unique(d["ep"]).tolist() == [0, 1]                          # under 30 frames: left out

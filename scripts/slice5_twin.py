@@ -17,12 +17,12 @@ from slice5 import load, subset, ARM
 FITTED = dict(kp=38.7682, dampratio=0.7589, armature=0.1032, frictionloss=0.2494, damping=0.1063)  # so-arm100-sim runs/real2sim_fit.json
 
 
-def twin(path, offset_deg):
-    model, off = RR.build(RR.Params(**FITTED)), np.deg2rad(offset_deg)
+def twin(path, offset_deg, servo=FITTED, sign=np.ones(5)):
+    model, off = RR.build(RR.Params(**servo)), np.deg2rad(offset_deg)
     S, A, S1, ep = [], [], [], []
     for e, (act, st) in RR.load_episodes(path).items():
-        q = RR.replay(model, RR.to_sim(act, np.ones(5), off), RR.to_sim(st, np.ones(5), off)[0])
-        s = np.hstack([np.rad2deg(q[:, :5] - off), st[:, 5:6]])
+        q = RR.replay(model, RR.to_sim(act, sign, off), RR.to_sim(st, sign, off)[0])
+        s = np.hstack([np.rad2deg(q[:, :5] - off) * sign, st[:, 5:6]])
         S.append(s[:-1]); A.append(act[:-1]); S1.append(s[1:]); ep.append(np.full(len(s) - 1, e))
     return {"S": np.vstack(S), "A": np.vstack(A), "S1": np.vstack(S1), "ep": np.concatenate(ep)}
 
@@ -36,11 +36,18 @@ def main():
     ap.add_argument("--k", type=int, default=10)
     ap.add_argument("--offsets", type=float, nargs=5, default=R.OFFSET_DEG.tolist(),
                     help="real->sim zero offsets (deg) fitted for this dataset; default = stacking")
+    ap.add_argument("--fit", nargs=2, metavar=("FILE", "CELL"),
+                    help="offsets, joint signs and servo values of one cell of so-arm100-sim runs/zero_offsets_fit.json")
     ap.add_argument("--out", default="runs/slice5_twin.json")
     a = ap.parse_args()
     torch.set_num_threads(2)
     t0 = time.time()
-    real, tw = load(a.parquet), twin(a.parquet, np.array(a.offsets))
+    servo, sign = FITTED, np.ones(5)
+    if a.fit:
+        fit = json.load(open(a.fit[0]))["cells"][a.fit[1]]["fit"]
+        a.offsets, servo, sign = fit["offset_deg"], fit["fitted"], np.array(fit["sign"], float)
+        a.fit[0] = os.path.basename(a.fit[0])
+    real, tw = load(a.parquet), twin(a.parquet, np.array(a.offsets), servo, sign)
     eps = np.unique(real["ep"])
     rows = {}
     for s in range(a.seeds):
@@ -53,7 +60,7 @@ def main():
     for n, r in rows.items():
         print(n, f"{np.mean(r['one_step']):.3f} ± {np.std(r['one_step']):.3f}", f"{np.mean(r['k10']):.3f} ± {np.std(r['k10']):.3f}")
     tw_err = float(np.sqrt(((tw["S"][:, :5] - subset(real, eps)["S"][:, :5]) ** 2).mean())) if len(tw["S"]) == len(real["S"]) else None
-    out = {"args": dict(vars(a), parquet=os.path.basename(a.parquet)), "fitted": FITTED, "offset_deg": list(a.offsets),
+    out = {"args": dict(vars(a), parquet=os.path.basename(a.parquet)), "fitted": servo, "offset_deg": list(a.offsets), "sign": sign.tolist(),
            "twin_rows": int(len(tw["S"])), "twin_vs_real_state_rmse_deg": tw_err, "unit": "deg, 5 arm joints, 30 fps",
            "results": rows, "wall_s": round(time.time() - t0, 1)}
     json.dump(out, open(a.out, "w"), indent=1)

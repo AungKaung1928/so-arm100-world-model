@@ -170,6 +170,20 @@ def test_offset_sets_of_the_run_files():
         assert _run(f"slice5_twin_pickplace_{o}")["offset_deg"] == PICKPLACE_OFFSETS[o]
 
 
+def test_readme_slice5_twin_servo_refit_matches_json():
+    readme = (ROOT / "README.md").read_text()
+    k = lambda f, m: np.mean(_run(f)["results"][m]["k10"])
+    rmse = lambda f: _run(f)["twin_vs_real_state_rmse_deg"]
+    s, p = "slice5_twin_middle", "slice5_twin_pickplace_middle"
+    assert f"{rmse(s + '_servo'):.2f} deg RMSE instead of {rmse(s):.2f}." in readme
+    assert (f"MLP {k(s + '_servo', 'twin MLP'):.3f} vs {k('slice5_real', 'mlp'):.3f} deg, "
+            f"linear {k(s + '_servo', 'twin linear'):.3f} vs {k('slice5_real', 'linear'):.3f}.") in readme
+    assert (f"{rmse(p + '_servo'):.2f} deg RMSE instead of {rmse(p):.2f}, twin MLP {k(p + '_servo', 'twin MLP'):.3f} "
+            f"and twin linear {k(p + '_servo', 'twin linear'):.3f} deg at 10 steps") in readme
+    for f, real in ((s, "slice5_real"), (p, "slice5_real_pickplace")):
+        assert k(f + "_servo", "twin MLP") > k(real, "mlp") and k(f + "_servo", "twin linear") > k(real, "linear")
+
+
 def test_readme_slice5_twin_matches_json():
     t = json.loads((ROOT / "runs/slice5_twin.json").read_text())
     real = json.loads((ROOT / "runs/slice5_real.json").read_text())["results"]
