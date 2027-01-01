@@ -45,6 +45,8 @@ def test_readme_slice1_matches_json():
     gain = lambda k: 100 * (1 - np.mean(r["mlp"][k]) / np.mean(r["linear"][k]))
     assert f"by {gain('one_step'):.0f} % at one step and {gain('k10'):.0f} % over a 10-step" in readme
     assert f"MLP 1-step 1.84 before, {m(r['mlp']['one_step'])} now" in readme
+    # every ± in this file is np.std (divided by N); the page has to say so, with the factor for 3 seeds
+    assert f"divided by N; for 3 seeds the N − 1 version is {np.std([0, 1, 2], ddof=1) / np.std([0, 1, 2]):.2f} times larger" in readme
 
 
 def _ee(rows_per_seed):

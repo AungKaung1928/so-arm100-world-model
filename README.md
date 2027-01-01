@@ -15,7 +15,7 @@ Slice 1 result: on held-out episodes, a 2-layer MLP beats a linear model by 38 %
 - Task `pick_place:red`, nominal physics. Train: 40 episodes (env seed 0), test: 10 other episodes (env seed 1); 10,000 / 2,500 transitions.
 - Data: scripted expert + Gaussian action noise (sd 0.3), delta actions in [-1, 1].
 - State (18): arm joint positions, velocities × 0.1, and the commanded joint target (the PD servo tracks it, so the next state depends on it).
-- Error is on the 6 joint positions only. The cube is not in the state yet.
+- Error is on the 6 joint positions only. The cube is not in the state yet. ± on this page is the standard deviation over the seeds, divided by N; for 3 seeds the N − 1 version is 1.22 times larger.
 - 58 s wall in the first run on a laptop CPU, 4 torch threads; the rerun in `runs/slice1.json` took 196 s on a busy CPU.
 
 Limits: one task, nominal physics, simulated data only. No real-arm data and no held-out physics yet.
